@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fruit Collectibles — Jungle Climb</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500&display=swap');
+:root {
+  --bg:#0e1f0e;--card:rgba(45,106,45,0.12);--border:rgba(76,175,80,0.22);
+  --green:#4caf50;--neon:#7fff00;--yellow:#ffd600;--cream:#fef9ec;
+  --leaf:#a8d54f;--muted:#6a9a6a;--orange:#ff8c00;--fn:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:24px 20px 60px;}
+.container{max-width:900px;margin:0 auto;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(12px,2.3vw,17px);color:var(--yellow);
+   text-shadow:2px 2px 0 #3a1a00;margin-bottom:4px;line-height:1.6;}
+.subtitle{color:var(--muted);font-size:12px;margin-bottom:30px;}
+.sec-label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--neon);
+           letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+.section{margin-bottom:34px;}
+hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
+
+/* FRUIT CARDS */
+.fruit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;}
+.fruit-card{
+  background:rgba(45,106,45,0.08);border:1px solid var(--border);
+  border-radius:12px;padding:16px;display:flex;flex-direction:column;
+  align-items:center;gap:10px;cursor:pointer;transition:all .15s;
+}
+.fruit-card:hover{border-color:var(--green);}
+.fruit-card.on{border-color:var(--neon);background:rgba(127,255,0,0.04);}
+.fruit-card canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:transparent;}
+.fruit-name{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);text-align:center;line-height:1.6;}
+.fruit-pts{font-size:10px;color:var(--muted);}
+
+/* PREVIEW */
+.preview-wrap{background:#162d16;border-radius:12px;border:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:16px;}
+#sceneCanvas{image-rendering:pixelated;image-rendering:crisp-edges;width:100%;max-width:480px;height:auto;display:block;border-radius:8px;}
+
+/* DETAIL PANEL */
+.detail{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;}
+.detail-canvas-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;}
+#detailCanvas{image-rendering:pixelated;image-rendering:crisp-edges;background:transparent;}
+.detail-info{flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px;}
+.pills{display:flex;gap:8px;flex-wrap:wrap;}
+.pill{font-size:11px;color:var(--muted);background:rgba(45,106,45,0.15);border:1px solid var(--border);border-radius:100px;padding:4px 12px;display:inline-flex;gap:6px;align-items:center;}
+.pill strong{color:var(--cream);font-weight:500;}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap;}
+.chip{padding:5px 14px;font-size:10px;font-family:var(--fn);border-radius:100px;
+      border:1px solid rgba(76,175,80,0.35);background:rgba(45,106,45,0.1);
+      color:var(--muted);cursor:pointer;text-transform:uppercase;letter-spacing:.06em;transition:all .15s;}
+.chip:hover{border-color:var(--green);color:var(--leaf);}
+.chip.on{border-color:var(--neon);color:var(--neon);background:rgba(127,255,0,0.06);}
+
+/* PROMPT */
+.prompt-box{background:rgba(10,26,10,0.7);border:1px solid var(--border);border-left:3px solid var(--neon);border-radius:8px;padding:12px 16px;font-size:11px;color:var(--leaf);line-height:1.8;word-break:break-word;}
+
+/* POINTS TABLE */
+.pts-table{width:100%;border-collapse:collapse;font-size:11px;}
+.pts-table th{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--neon);padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);}
+.pts-table td{padding:8px 12px;color:var(--muted);border-bottom:1px solid rgba(76,175,80,0.08);}
+.pts-table td:first-child{color:var(--cream);}
+.pts-table td canvas{image-rendering:pixelated;image-rendering:crisp-edges;vertical-align:middle;margin-right:8px;}
+
+/* PALETTE */
+.sw-row{display:flex;gap:10px;flex-wrap:wrap;}
+.sw{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.swb{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);}
+.swn{font-size:8px;color:var(--muted);}
+
+/* GUIDE */
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+.gcard{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;}
+.gcard h4{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:8px;line-height:1.7;}
+.gcard p{font-size:11px;color:var(--muted);line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>🍌 FRUIT COLLECTIBLES</h1>
+  <p class="subtitle">Itens coletáveis — 16 × 16 px · Pixel Art · Jungle Climb</p>
+
+  <!-- SCENE PREVIEW -->
+  <div class="section">
+    <div class="sec-label">01 — Cena de preview</div>
+    <div class="preview-wrap">
+      <canvas id="sceneCanvas" width="240" height="96"></canvas>
+      <div class="chips" id="sceneChips">
+        <button class="chip on" onclick="setSceneAnim(true)">Flutuar ON</button>
+        <button class="chip on" onclick="setSceneAnim(false)" id="floatOffBtn">Flutuar OFF</button>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- FRUIT CARDS -->
+  <div class="section">
+    <div class="sec-label">02 — Frutas coletáveis</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Clique em uma fruta para ver detalhes e prompt.</p>
+    <div class="fruit-grid" id="fruitGrid"></div>
+  </div>
+
+  <hr>
+
+  <!-- DETAIL -->
+  <div class="section">
+    <div class="sec-label">03 — Detalhe selecionado</div>
+    <div class="detail">
+      <div class="detail-canvas-wrap">
+        <canvas id="detailCanvas" width="16" height="16" style="width:128px;height:128px;"></canvas>
+        <span style="font-size:9px;color:var(--muted);">128 × 128 px (display)</span>
+        <span style="font-size:9px;color:var(--muted);">original: 16 × 16 px</span>
+      </div>
+      <div class="detail-info">
+        <div class="pills" id="detailPills">
+          <span class="pill">Selecione uma fruta acima</span>
+        </div>
+        <div class="prompt-box" id="promptBox">
+          Clique em uma das frutas para ver o prompt de geração.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- POINTS TABLE -->
+  <div class="section">
+    <div class="sec-label">04 — Sugestão de pontuação</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Referência para balancear a dificuldade. Frutas mais raras = mais pontos.</p>
+    <table class="pts-table" id="ptsTable"></table>
+  </div>
+
+  <hr>
+
+  <!-- PALETTE -->
+  <div class="section">
+    <div class="sec-label">05 — Paletas por fruta</div>
+    <div id="palSection"></div>
+  </div>
+
+  <hr>
+
+  <!-- GUIDE -->
+  <div class="section">
+    <div class="sec-label">06 — Notas de implementação</div>
+    <div class="guide">
+      <div class="gcard">
+        <h4>HITBOX</h4>
+        <p>Use 10×10 px centralizado no sprite de 16×16. Dá margem de erro ao jogador — sensação de controle mais justo.</p>
+      </div>
+      <div class="gcard">
+        <h4>ANIMAÇÃO FLUTUAR</h4>
+        <p>2 frames: posição normal e 1-2px acima. 4-6 fps. Aplique em loop para todas as frutas no cenário.</p>
+      </div>
+      <div class="gcard">
+        <h4>EFEITO DE COLETA</h4>
+        <p>Ao coletar: sprite some + pequeno burst de partículas na cor da fruta. Simples e satisfatório.</p>
+      </div>
+      <div class="gcard">
+        <h4>FREQUÊNCIA</h4>
+        <p>Banana frequente, manga e abacaxi ocasionais, pitanga e jabuticaba raras — balanceia natural e progressão.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+// ── PIXEL HELPERS ──────────────────────────────────────────────
+function px(ct,x,y,c){ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+function rect(ct,x,y,w,h,c){ct.fillStyle=c;ct.fillRect(x,y,w,h);}
+function disc(ct,cx,cy,r,c){
+  ct.fillStyle=c;
+  for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+    if(dx*dx+dy*dy<=r*r) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+}
+
+// ── FRUIT DEFINITIONS ─────────────────────────────────────────
+const FRUITS=[
+  {
+    id:'banana', name:'Banana', pts:10, rarity:'Comum',
+    pal:['#1a0a00','#ffd600','#e6b800','#a88000','#7a5c00','#f5f000'],
+    palNames:['Outline','Amarelo Hi','Amarelo Mid','Amarelo Dk','Sombra','Brilho'],
+    prompt:'bunch of bananas collectible item, pixel art, 16x16, bright yellow curved bananas, small bunch of 2-3, shiny highlight spot, dark outline, flat shading, no gradient, transparent background, collectible game item, top-left light source, retro game asset, crisp pixels',
+    draw(ct,oy=0){
+      ct.clearRect(0,0,16,16);
+      // bunch stem
+      rect(ct,7,1+oy,2,3,'#1a0a00'); rect(ct,7,1+oy,1,2,'#7a5c00');
+      // banana 1 (left, curved down-left)
+      const b1=[
+        [4,4],[5,4],[6,4],[7,4],[3,5],[4,5],[5,5],[6,5],
+        [3,6],[4,6],[5,6],[3,7],[4,7],[3,8],[4,8],
+      ];
+      b1.forEach(([x,y])=>px(ct,x,y+oy,'#e6b800'));
+      // outline banana 1
+      [[3,4],[2,5],[2,6],[2,7],[2,8],[3,9],[4,9],[5,8],[6,7],[7,6],[7,5],[6,4]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+      // highlight banana 1
+      [[4,5],[5,5]].forEach(([x,y])=>px(ct,x,y+oy,'#f5f000'));
+      // banana 2 (right, mirrored)
+      const b2=[
+        [8,4],[9,4],[10,4],[11,4],[9,5],[10,5],[11,5],[12,5],
+        [10,6],[11,6],[12,6],[11,7],[12,7],[11,8],[12,8],
+      ];
+      b2.forEach(([x,y])=>px(ct,x,y+oy,'#ffd600'));
+      [[8,3],[9,3],[10,3],[11,3],[12,4],[13,5],[13,6],[13,7],[13,8],[12,9],[11,9],[10,8],[9,7],[8,6],[8,5]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+      [[9,5],[10,5]].forEach(([x,y])=>px(ct,x,y+oy,'#f5f000'));
+      // tip details
+      px(ct,3,4+oy,'#a88000'); px(ct,12,4+oy,'#a88000');
+    }
+  },
+  {
+    id:'manga', name:'Manga', pts:20, rarity:'Incomum',
+    pal:['#1a0a00','#ff8c00','#e66000','#ffd600','#c04000','#ffe080'],
+    palNames:['Outline','Laranja Hi','Laranja Mid','Amarelo','Sombra','Brilho'],
+    prompt:'mango fruit collectible item, pixel art, 16x16, vibrant orange-yellow mango, teardrop shape, red blush on one side, shiny highlight, small stem with tiny leaf on top, dark outline, flat shading, no gradient, transparent background, collectible game item, retro game asset, crisp pixels',
+    draw(ct,oy=0){
+      ct.clearRect(0,0,16,16);
+      // stem + leaf
+      rect(ct,7,1+oy,2,2,'#1a0a00'); rect(ct,7,1+oy,1,2,'#3a6a18');
+      px(ct,5,2+oy,'#5a9030'); px(ct,6,2+oy,'#3a6a18'); px(ct,9,2+oy,'#5a9030'); px(ct,10,2+oy,'#3a6a18');
+      // mango body
+      [[5,3],[6,3],[7,3],[8,3],[9,3],[10,3],
+       [4,4],[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[11,4],
+       [4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],
+       [4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],
+       [4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],
+       [5,8],[6,8],[7,8],[8,8],[9,8],[10,8],
+       [6,9],[7,9],[8,9],[9,9],
+       [7,10],[8,10]
+      ].forEach(([x,y])=>px(ct,x,y+oy,'#ff8c00'));
+      // blush side (right = redder)
+      [[9,4],[10,4],[11,4],[10,5],[11,5],[10,6],[11,6],[9,7],[10,7]].forEach(([x,y])=>px(ct,x,y+oy,'#e66000'));
+      // yellow zone (left)
+      [[5,5],[6,5],[5,6],[6,6],[5,7],[6,7]].forEach(([x,y])=>px(ct,x,y+oy,'#ffd600'));
+      // highlight
+      [[6,4],[7,4]].forEach(([x,y])=>px(ct,x,y+oy,'#ffe080'));
+      // outline
+      [[4,3],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,3],[12,4],[12,5],[12,6],[12,7],[11,8],[10,9],[9,10],[8,11],[7,11],[6,10],[5,9],[4,8],[3,7],[3,6],[3,5],[3,4]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+    }
+  },
+  {
+    id:'abacaxi', name:'Abacaxi', pts:30, rarity:'Incomum',
+    pal:['#1a0a00','#ffd600','#e6a800','#c88000','#3a6a18','#5a9030'],
+    palNames:['Outline','Amarelo Hi','Amarelo Mid','Amarelo Dk','Verde Dk','Verde Lt'],
+    prompt:'pineapple collectible item, pixel art, 16x16, small cute pineapple, yellow diamond pattern body, spiky green crown on top, warm yellow tones, dark outline, flat shading, no gradient, transparent background, collectible game item, retro game asset, crisp pixels',
+    draw(ct,oy=0){
+      ct.clearRect(0,0,16,16);
+      // crown leaves (spiky top)
+      [[7,1],[8,1],[6,2],[7,2],[8,2],[9,2],[5,3],[6,3],[8,3],[9,3],[10,3]].forEach(([x,y])=>px(ct,x,y+oy,'#5a9030'));
+      [[7,0],[8,0],[6,1],[9,1],[5,2],[10,2],[4,3],[11,3]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+      [[6,2],[9,2],[5,3],[10,3]].forEach(([x,y])=>px(ct,x,y+oy,'#3a6a18'));
+      // body
+      [[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],
+       [4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],
+       [4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],
+       [4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],
+       [5,8],[6,8],[7,8],[8,8],[9,8],[10,8],
+       [6,9],[7,9],[8,9],[9,9],
+      ].forEach(([x,y])=>px(ct,x,y+oy,'#e6a800'));
+      // diamond pattern
+      [[6,5],[8,5],[10,5],[5,6],[7,6],[9,6],[11,6],[6,7],[8,7],[10,7],[7,8],[9,8]].forEach(([x,y])=>px(ct,x,y+oy,'#c88000'));
+      [[7,5],[9,5],[6,6],[8,6],[10,6],[7,7],[9,7],[8,8]].forEach(([x,y])=>px(ct,x,y+oy,'#ffd600'));
+      // highlight
+      [[5,4],[6,4],[6,5]].forEach(([x,y])=>px(ct,x,y+oy,'#ffe080'));
+      // outline
+      [[4,4],[3,5],[3,6],[3,7],[4,8],[5,9],[6,10],[7,10],[8,10],[9,10],[10,9],[11,8],[12,7],[12,6],[12,5],[11,4]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+    }
+  },
+  {
+    id:'jabuticaba', name:'Jabuticaba', pts:50, rarity:'Rara',
+    pal:['#1a0a00','#3a1a4a','#5a2a6a','#8a4a9a','#c090d0','#ffffff'],
+    palNames:['Outline','Roxo Dk','Roxo Mid','Roxo Lt','Destaque','Brilho'],
+    prompt:'jabuticaba fruit collectible item, pixel art, 16x16, cluster of 3 small dark purple round berries, shiny highlight on each berry, dark purple almost black color, small branch connecting them, dark outline, flat shading, no gradient, transparent background, collectible game item, retro game asset, crisp pixels',
+    draw(ct,oy=0){
+      ct.clearRect(0,0,16,16);
+      // branch
+      rect(ct,7,2+oy,2,4,'#1a0a00'); rect(ct,7,2+oy,1,4,'#5c3e28');
+      px(ct,5,4+oy,'#5c3e28'); px(ct,6,4+oy,'#3e2a1a'); px(ct,9,4+oy,'#5c3e28'); px(ct,10,5+oy,'#3e2a1a');
+      // berry left
+      disc(ct,5,8+oy,3,'#5a2a6a');
+      disc(ct,5,8+oy,2,'#3a1a4a');
+      px(ct,4,7+oy,'#8a4a9a'); px(ct,5,7+oy,'#8a4a9a');
+      px(ct,4,8+oy,'#c090d0');
+      // berry right
+      disc(ct,11,9+oy,3,'#5a2a6a');
+      disc(ct,11,9+oy,2,'#3a1a4a');
+      px(ct,10,8+oy,'#8a4a9a'); px(ct,11,8+oy,'#8a4a9a');
+      px(ct,10,9+oy,'#c090d0');
+      // berry center (front, slightly bigger)
+      disc(ct,8,11+oy,3,'#5a2a6a');
+      disc(ct,8,11+oy,2,'#3a1a4a');
+      px(ct,7,10+oy,'#8a4a9a'); px(ct,8,10+oy,'#8a4a9a');
+      px(ct,7,11+oy,'#c090d0');
+      px(ct,7,11+oy,'#ffffff');
+      // outlines
+      [[2,8],[3,7],[4,6],[5,5],[6,6],[6,7],[7,7]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+      [[8,6],[9,6],[10,6],[11,7],[12,8],[12,9],[12,10],[11,11],[10,12]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+    }
+  },
+  {
+    id:'pitanga', name:'Pitanga', pts:40, rarity:'Rara',
+    pal:['#1a0a00','#e02020','#c00000','#ff6060','#800000','#ff9090'],
+    palNames:['Outline','Vermelho Hi','Vermelho Mid','Rosa Hi','Sombra','Brilho'],
+    prompt:'pitanga surinam cherry collectible item, pixel art, 16x16, small red ribbed cherry-like fruit, distinctive 6-8 ridges on round body, bright red with orange highlight, tiny stem on top, shiny spot, dark outline, flat shading, no gradient, transparent background, collectible game item, retro game asset, crisp pixels',
+    draw(ct,oy=0){
+      ct.clearRect(0,0,16,16);
+      // stem + tiny leaf
+      rect(ct,7,1+oy,2,3,'#1a0a00'); rect(ct,7,1+oy,1,3,'#4a3010');
+      px(ct,9,2+oy,'#5a9030'); px(ct,10,2+oy,'#3a6a18');
+      // body
+      [[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],
+       [4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],
+       [4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],
+       [4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],
+       [5,8],[6,8],[7,8],[8,8],[9,8],[10,8],
+       [6,9],[7,9],[8,9],[9,9],
+      ].forEach(([x,y])=>px(ct,x,y+oy,'#e02020'));
+      // ribs (darker stripes)
+      [[5,5],[5,6],[5,7],[5,8],
+       [7,4],[7,5],[7,6],[7,7],[7,8],
+       [9,4],[9,5],[9,6],[9,7],[9,8],
+       [11,5],[11,6],[11,7],
+      ].forEach(([x,y])=>px(ct,x,y+oy,'#c00000'));
+      // highlight
+      [[6,5],[6,6]].forEach(([x,y])=>px(ct,x,y+oy,'#ff6060'));
+      px(ct,6,5+oy,'#ff9090');
+      // shadow bottom
+      [[6,9],[7,9],[8,9],[9,9]].forEach(([x,y])=>px(ct,x,y+oy,'#800000'));
+      // outline
+      [[4,4],[3,5],[3,6],[3,7],[4,8],[5,9],[6,10],[7,10],[8,10],[9,10],[10,9],[11,8],[12,7],[12,6],[12,5],[11,4]].forEach(([x,y])=>px(ct,x,y+oy,'#1a0a00'));
+    }
+  },
+];
+
+// ── STATE ──────────────────────────────────────────────────────
+let selectedFruit=FRUITS[0], animOn=true, animFrame=0, lastT=0;
+
+// ── SCENE ──────────────────────────────────────────────────────
+function drawScene(floatOffset){
+  const sc=document.getElementById('sceneCanvas');
+  const ct=sc.getContext('2d');
+  ct.clearRect(0,0,240,96);
+  // sky
+  ct.fillStyle='#1a3a5c'; ct.fillRect(0,0,240,96);
+  [[15,8],[50,5],[90,12],[140,6],[190,9],[220,4],[30,20],[170,18]].forEach(([x,y])=>{
+    ct.fillStyle='#c8d8f0'; ct.fillRect(x,y,1,1);
+  });
+  // canopy
+  ct.fillStyle='rgba(26,58,92,0.35)'; ct.fillRect(0,60,240,36);
+  // ground
+  ct.fillStyle='#5c3e28'; ct.fillRect(0,76,240,20);
+  ct.fillStyle='#3a6a18'; ct.fillRect(0,74,240,3);
+  ct.fillStyle='#1a0a00'; ct.fillRect(0,73,240,1);
+  // platforms
+  [[10,58,4],[80,45,3],[150,52,4],[40,30,3]].forEach(([px,py,len])=>{
+    ct.fillStyle='#5c3e28'; ct.fillRect(px,py,len*16,8);
+    ct.fillStyle='#3a6a18'; ct.fillRect(px,py-2,len*16,3);
+    ct.fillStyle='#1a0a00'; ct.fillRect(px,py-3,len*16,1);
+  });
+  // draw fruits on platforms
+  const positions=[
+    {f:FRUITS[0],x:16,  y:40},
+    {f:FRUITS[1],x:100, y:27},
+    {f:FRUITS[2],x:165, y:34},
+    {f:FRUITS[3],x:55,  y:12},
+    {f:FRUITS[4],x:200, y:56},
+  ];
+  const offsets=[0,1,0,-1,0,1,0,-1];
+  positions.forEach(({f,x,y},i)=>{
+    const oy=animOn?floatOffset[i%floatOffset.length]:0;
+    const tmp=document.createElement('canvas');tmp.width=16;tmp.height=16;
+    f.draw(tmp.getContext('2d'),oy);
+    ct.drawImage(tmp,x,y);
+    // glow ring
+    ct.strokeStyle='rgba(255,255,100,0.18)';
+    ct.lineWidth=1;
+    ct.beginPath();ct.arc(x+8,y+8,10,0,Math.PI*2);ct.stroke();
+  });
+}
+
+function setSceneAnim(on){
+  animOn=on;
+  document.querySelectorAll('#sceneChips .chip').forEach((b,i)=>{
+    b.classList.toggle('on',on?(i===0):(i===1));
+  });
+}
+
+// ── FRUIT CARDS ────────────────────────────────────────────────
+function buildCards(){
+  const grid=document.getElementById('fruitGrid');
+  FRUITS.forEach(f=>{
+    const card=document.createElement('div');
+    card.className='fruit-card'+(f===selectedFruit?' on':'');
+    const cv=document.createElement('canvas');cv.width=16;cv.height=16;
+    cv.style.width='80px';cv.style.height='80px';
+    f.draw(cv.getContext('2d'));
+    const nm=document.createElement('div');nm.className='fruit-name';nm.textContent=f.name;
+    const pts=document.createElement('div');pts.className='fruit-pts';pts.textContent=f.pts+' pts · '+f.rarity;
+    card.appendChild(cv);card.appendChild(nm);card.appendChild(pts);
+    card.onclick=()=>selectFruit(f);
+    grid.appendChild(card);
+  });
+}
+
+function selectFruit(f){
+  selectedFruit=f;
+  document.querySelectorAll('.fruit-card').forEach((c,i)=>{
+    c.classList.toggle('on',FRUITS[i]===f);
+  });
+  // update detail
+  const dc=document.getElementById('detailCanvas');
+  f.draw(dc.getContext('2d'));
+  document.getElementById('detailPills').innerHTML=
+    `<span class="pill"><strong>${f.name}</strong></span>
+     <span class="pill">Pontos <strong>${f.pts}</strong></span>
+     <span class="pill">Frequência <strong>${f.rarity}</strong></span>`;
+  document.getElementById('promptBox').textContent=f.prompt;
+}
+
+// ── POINTS TABLE ───────────────────────────────────────────────
+function buildTable(){
+  const t=document.getElementById('ptsTable');
+  t.innerHTML='<tr><th>Fruta</th><th>Pontos</th><th>Frequência</th><th>Sugestão de spawn</th></tr>';
+  const spawns={banana:'A cada 3-4 plataformas',manga:'A cada 5-6 plataformas',abacaxi:'A cada 7-8 plataformas',pitanga:'Grupo de 3-4 juntas',jabuticaba:'Isolada, caminho difícil'};
+  FRUITS.forEach(f=>{
+    const tr=document.createElement('tr');
+    const cv=document.createElement('canvas');cv.width=16;cv.height=16;
+    cv.style.width='24px';cv.style.height='24px';cv.style.imageRendering='pixelated';
+    f.draw(cv.getContext('2d'));
+    tr.innerHTML=`<td></td><td>${f.pts}</td><td>${f.rarity}</td><td style="color:#c8e6c9">${spawns[f.id]}</td>`;
+    tr.querySelector('td').appendChild(cv);
+    const name=document.createElement('span');name.textContent=' '+f.name;name.style.verticalAlign='middle';
+    tr.querySelector('td').appendChild(name);
+    t.appendChild(tr);
+  });
+}
+
+// ── PALETTE SECTION ────────────────────────────────────────────
+function buildPalettes(){
+  const sec=document.getElementById('palSection');
+  FRUITS.forEach(f=>{
+    const wrap=document.createElement('div');wrap.style.marginBottom='20px';
+    const lbl=document.createElement('div');lbl.style.cssText='font-family:\'Press Start 2P\',monospace;font-size:7px;color:#a8d54f;margin-bottom:8px;';
+    lbl.textContent=f.name.toUpperCase();
+    const row=document.createElement('div');row.className='sw-row';
+    f.pal.forEach((c,i)=>{
+      const sw=document.createElement('div');sw.className='sw';
+      const b=document.createElement('div');b.className='swb';b.style.background=c;
+      const n=document.createElement('div');n.className='swn';n.textContent=f.palNames[i];
+      sw.appendChild(b);sw.appendChild(n);row.appendChild(sw);
+    });
+    wrap.appendChild(lbl);wrap.appendChild(row);sec.appendChild(wrap);
+  });
+}
+
+// ── ANIMATION LOOP ─────────────────────────────────────────────
+const floatSeq=[[0,0,0,0,0],[0,1,0,-1,1],[-1,1,-1,0,0],[0,0,0,0,-1]];
+let fsi=0;
+(function tick(ts){
+  requestAnimationFrame(tick);
+  if(ts-lastT<180)return;
+  lastT=ts;
+  fsi=(fsi+1)%floatSeq.length;
+  drawScene(floatSeq[fsi]);
+  // update detail canvas if animating
+  if(animOn&&selectedFruit){
+    const dc=document.getElementById('detailCanvas');
+    selectedFruit.draw(dc.getContext('2d'),fsi%2===1?-1:0);
+  }
+})(0);
+
+// ── INIT ───────────────────────────────────────────────────────
+buildCards();
+buildTable();
+buildPalettes();
+selectFruit(FRUITS[0]);
+document.querySelector('#sceneChips .chip').classList.add('on');
+</script>
+</body>
+</html>
