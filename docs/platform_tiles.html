@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Platform Tiles — Jungle Climb</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500&display=swap');
+:root {
+  --bg:#0e1f0e;--card:rgba(45,106,45,0.12);--border:rgba(76,175,80,0.22);
+  --green:#4caf50;--neon:#7fff00;--yellow:#ffd600;--cream:#fef9ec;
+  --leaf:#a8d54f;--muted:#6a9a6a;--orange:#ff8c00;--fn:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:24px 20px 60px;}
+.container{max-width:900px;margin:0 auto;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(12px,2.3vw,17px);color:var(--yellow);
+   text-shadow:2px 2px 0 #3a1a00;margin-bottom:4px;line-height:1.6;}
+.subtitle{color:var(--muted);font-size:12px;margin-bottom:30px;}
+.sec-label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--neon);
+           letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+.section{margin-bottom:34px;}
+hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
+
+/* --- MAIN PREVIEW --- */
+.preview-wrap{
+  background:#162d16;border-radius:12px;border:1px solid var(--border);
+  padding:20px;display:flex;flex-direction:column;gap:16px;
+}
+#sceneCanvas{
+  image-rendering:pixelated;image-rendering:crisp-edges;
+  width:100%;max-width:640px;height:auto;display:block;border-radius:8px;
+  background:#1a3a5c;
+}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;}
+.chip{padding:5px 14px;font-size:10px;font-family:var(--fn);border-radius:100px;
+      border:1px solid rgba(76,175,80,0.35);background:rgba(45,106,45,0.1);
+      color:var(--muted);cursor:pointer;text-transform:uppercase;
+      letter-spacing:.06em;transition:all .15s;}
+.chip:hover{border-color:var(--green);color:var(--leaf);}
+.chip.on{border-color:var(--neon);color:var(--neon);background:rgba(127,255,0,0.06);}
+.pill{font-size:11px;color:var(--muted);background:rgba(45,106,45,0.15);
+      border:1px solid var(--border);border-radius:100px;
+      padding:4px 12px;display:inline-flex;gap:6px;align-items:center;width:fit-content;}
+.pill strong{color:var(--cream);font-weight:500;}
+
+/* --- TILE SHEET --- */
+.tile-grid{display:flex;gap:14px;flex-wrap:wrap;}
+.tcell{display:flex;flex-direction:column;align-items:center;gap:6px;
+       padding:12px;border-radius:10px;cursor:pointer;
+       border:1px solid var(--border);background:rgba(45,106,45,0.06);transition:all .15s;}
+.tcell:hover{border-color:var(--green);}
+.tcell.on{border-color:var(--neon);background:rgba(127,255,0,0.04);}
+.tcell canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#1a3a5c;border-radius:5px;}
+.tcell .fl{font-family:'Press Start 2P',monospace;font-size:6px;color:var(--muted);text-align:center;}
+
+/* --- PALETTE --- */
+.sw-row{display:flex;gap:10px;flex-wrap:wrap;}
+.sw{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.swb{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);}
+.swn{font-size:8px;color:var(--muted);}
+
+/* --- PROMPT --- */
+.prompt-box{background:rgba(10,26,10,0.7);border:1px solid var(--border);
+            border-left:3px solid var(--neon);border-radius:8px;
+            padding:12px 16px;font-size:11px;color:var(--leaf);
+            line-height:1.8;word-break:break-word;}
+
+/* --- GUIDE --- */
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+.gcard{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;}
+.gcard h4{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:8px;line-height:1.7;}
+.gcard p{font-size:11px;color:var(--muted);line-height:1.7;}
+
+/* --- 9-SLICE DIAGRAM --- */
+.nine-slice{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px;}
+.ns-row{display:flex;gap:4px;align-items:center;}
+.ns-tile{width:48px;height:48px;border-radius:6px;border:1px solid var(--border);
+         display:flex;align-items:center;justify-content:center;
+         font-size:9px;color:var(--muted);text-align:center;line-height:1.4;}
+.ns-tile.cap{background:rgba(255,140,0,0.08);border-color:rgba(255,140,0,0.35);color:var(--orange);}
+.ns-tile.mid{background:rgba(127,255,0,0.06);border-color:rgba(127,255,0,0.25);color:var(--neon);}
+.ns-arrow{font-size:14px;color:var(--muted);}
+.ns-label{font-size:10px;color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>🌿 PLATFORM TILE SHEET</h1>
+  <p class="subtitle">Galhos de árvore — sistema de tiles · 16 × 16 px · Pixel Art</p>
+
+  <!-- SCENE PREVIEW -->
+  <div class="section">
+    <div class="sec-label">01 — Cena de preview</div>
+    <div class="preview-wrap">
+      <canvas id="sceneCanvas" width="160" height="96"></canvas>
+      <div class="controls">
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:6px;">Variante de plataforma</div>
+          <div class="chips">
+            <button class="chip on" onclick="setVariant('normal')">Normal</button>
+            <button class="chip" onclick="setVariant('mossy')">Musgo</button>
+            <button class="chip" onclick="setVariant('dark')">Sombria</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:6px;">Tamanho</div>
+          <div class="chips">
+            <button class="chip on" onclick="setSize(2)">P (2 tiles)</button>
+            <button class="chip" onclick="setSize(3)">M (3 tiles)</button>
+            <button class="chip" onclick="setSize(5)">G (5 tiles)</button>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <span class="pill">Tile base <strong>16 × 16 px</strong></span>
+        <span class="pill">Sistema <strong>Cap · Mid · Cap</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- TILE SHEET -->
+  <div class="section">
+    <div class="sec-label">02 — Tiles individuais</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Clique em um tile para ver o prompt correspondente.</p>
+    <div class="tile-grid" id="tileGrid"></div>
+  </div>
+
+  <hr>
+
+  <!-- 9-SLICE EXPLAINER -->
+  <div class="section">
+    <div class="sec-label">03 — Como montar plataformas</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">
+      Use o sistema de 3 tiles: <span style="color:var(--orange)">cap esquerdo</span> +
+      <span style="color:var(--neon)">middle repetido</span> +
+      <span style="color:var(--orange)">cap direito</span>.
+      Isso permite criar plataformas de qualquer tamanho com apenas 3 sprites.
+    </p>
+    <div class="nine-slice">
+      <div class="ns-row">
+        <div class="ns-tile cap">Cap<br>ESQ</div>
+        <div class="ns-tile mid">Mid</div>
+        <div class="ns-tile mid">Mid</div>
+        <div class="ns-tile mid">Mid</div>
+        <div class="ns-tile cap">Cap<br>DIR</div>
+      </div>
+      <div class="ns-label">↑ Plataforma grande (5 tiles) = 1 cap + 3 mid + 1 cap</div>
+      <div class="ns-row">
+        <div class="ns-tile cap">Cap<br>ESQ</div>
+        <div class="ns-tile cap">Cap<br>DIR</div>
+      </div>
+      <div class="ns-label">↑ Plataforma mínima (2 tiles) = 1 cap + 1 cap</div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- PALETTE -->
+  <div class="section">
+    <div class="sec-label">04 — Paleta de cores</div>
+    <div class="sw-row" id="swatches"></div>
+  </div>
+
+  <hr>
+
+  <!-- PROMPT -->
+  <div class="section">
+    <div class="sec-label">05 — Prompt sugerido</div>
+    <div class="prompt-box" id="promptBox">
+      tree branch platform tile LEFT CAP, pixel art, 16x16, mossy top surface, rough bark texture, warm brown and dark green tones, dark outline, flat shading, no gradient, transparent background, game tile, top-left light source, retro game asset, crisp pixels
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- GUIDE -->
+  <div class="section">
+    <div class="sec-label">06 — Notas de implementação</div>
+    <div class="guide">
+      <div class="gcard">
+        <h4>COLISÃO</h4>
+        <p>Use apenas a superfície de cima (4-6 px) como hitbox. O macaco pousa no topo do galho, não na metade.</p>
+      </div>
+      <div class="gcard">
+        <h4>VARIANTES</h4>
+        <p>3 variações visuais (normal, musgo, sombria) dão variedade sem triplicar o trabalho — apenas re-colora.</p>
+      </div>
+      <div class="gcard">
+        <h4>REPETIÇÃO</h4>
+        <p>O tile "mid" deve ser seamless horizontalmente. Gere-o com "seamless horizontal tile" no prompt.</p>
+      </div>
+      <div class="gcard">
+        <h4>PRÓXIMO PASSO</h4>
+        <p>Cipós se encaixam acima das plataformas. Depois que os tiles estiverem prontos, criamos os cipós.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── PALETTE ────────────────────────────────────────────────────
+const C={
+  out:'#1a0a00',
+  bk1:'#3e2a1a', bk2:'#5c3e28', bk3:'#7a5438',  // bark dark→mid→light
+  bkH:'#9a7050',                                    // bark highlight
+  ms1:'#2a4a10', ms2:'#3a6a18', ms3:'#5a9030',   // moss dark→mid→light
+  msH:'#7ab848',                                    // moss highlight
+  sk1:'#1a3a5c', sk2:'#2a5a8c',                   // sky
+  shd:'rgba(0,0,0,0.28)',                           // shadow underside
+};
+const PAL=[
+  {c:C.bk1,n:'Bark Dk'},{c:C.bk2,n:'Bark Mid'},{c:C.bk3,n:'Bark Lt'},{c:C.bkH,n:'Bark Hi'},
+  {c:C.ms1,n:'Moss Dk'},{c:C.ms2,n:'Moss Mid'},{c:C.ms3,n:'Moss Lt'},{c:C.msH,n:'Moss Hi'},
+  {c:C.out,n:'Outline'},
+];
+
+// ── PROMPTS ────────────────────────────────────────────────────
+const PROMPTS={
+  'Cap Esq (normal)':'tree branch platform tile LEFT CAP, pixel art, 16x16, mossy top surface, rough bark texture, rounded left edge, warm brown tones, dark green moss on top, dark outline, flat shading, no gradient, transparent background, game tile, top-left light source, retro game asset, crisp pixels',
+  'Middle (normal)':'tree branch platform MIDDLE TILE, pixel art, 16x16, seamless horizontal, mossy top surface, rough bark texture, tileable, warm brown tones, dark green moss strip on top, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels',
+  'Cap Dir (normal)':'tree branch platform tile RIGHT CAP, pixel art, 16x16, mossy top surface, rough bark texture, rounded right edge, warm brown tones, dark green moss on top, dark outline, flat shading, no gradient, transparent background, game tile, top-left light source, retro game asset, crisp pixels',
+  'Cap Esq (musgo)':'tree branch platform LEFT CAP with heavy moss, pixel art, 16x16, lush green moss covering top and sides, hanging moss detail, bright green tones, brown bark peeking through, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels',
+  'Middle (musgo)':'tree branch MIDDLE TILE heavy moss variant, pixel art, 16x16, seamless horizontal, dense green moss on top, small hanging moss strips, bright green and brown, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels',
+  'Cap Dir (musgo)':'tree branch platform RIGHT CAP heavy moss, pixel art, 16x16, lush green moss, rounded right edge, bright green and brown tones, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels',
+  'Cap Esq (sombria)':'tree branch platform LEFT CAP dark variant, pixel art, 16x16, dark mossy surface, deep browns and dark greens, shadowed atmosphere, no bright highlights, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels',
+  'Middle (sombria)':'tree branch MIDDLE TILE dark variant, pixel art, 16x16, seamless horizontal, dark bark texture, minimal moss, deep brown and muted green, shadowed, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels',
+  'Cap Dir (sombria)':'tree branch platform RIGHT CAP dark variant, pixel art, 16x16, deep brown bark, dark moss, shadowed, rounded right edge, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels',
+};
+
+// ── DRAW TILE ──────────────────────────────────────────────────
+function px(ct,x,y,c){ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+function row(ct,y,x1,x2,c){ct.fillStyle=c;ct.fillRect(x1,y,x2-x1+1,1);}
+function rect(ct,x,y,w,h,c){ct.fillStyle=c;ct.fillRect(x,y,w,h);}
+
+function drawTile(ct,type,variant){
+  // type: 'left'|'mid'|'right'
+  // variant: 'normal'|'mossy'|'dark'
+  ct.clearRect(0,0,16,16);
+
+  const bk = variant==='dark'
+    ? {d:C.out,  m:'#2e1a0a', l:C.bk1, h:C.bk2}
+    : {d:C.bk1,  m:C.bk2,    l:C.bk3, h:C.bkH};
+  const ms = variant==='mossy'
+    ? {d:'#1a3208',m:C.ms2, l:C.ms3, h:C.msH}
+    : variant==='dark'
+    ? {d:C.ms1, m:C.ms1, l:C.ms2, h:C.ms2}
+    : {d:C.ms1, m:C.ms2, l:C.ms3, h:C.msH};
+
+  // Body — bark
+  rect(ct,0,4,16,12,bk.m);
+
+  // Bark horizontal grain lines
+  [6,9,12].forEach(y=>{
+    for(let x=0;x<16;x+=3){
+      ct.fillStyle = (x%6===0)?bk.d:bk.l;
+      ct.fillRect(x,y,2,1);
+    }
+  });
+
+  // Knot on middle tile
+  if(type==='mid'){
+    rect(ct,7,6,3,3,bk.d);
+    rect(ct,8,7,1,1,bk.l);
+  }
+
+  // Highlight on top of bark body
+  row(ct,4,1,14,bk.h);
+
+  // Left cap shape
+  if(type==='left'){
+    // rounded left edge
+    rect(ct,0,4,2,12,C.out);
+    rect(ct,2,4,1,11,bk.d);
+    row(ct,15,0,1,C.out);
+    // bottom-left fill
+    rect(ct,0,13,2,3,C.out);
+  }
+
+  // Right cap shape
+  if(type==='right'){
+    rect(ct,14,4,2,12,C.out);
+    rect(ct,13,4,1,11,bk.d);
+    row(ct,15,14,15,C.out);
+    rect(ct,14,13,2,3,C.out);
+  }
+
+  // Bottom shadow
+  row(ct,14,2,13,bk.d);
+  row(ct,15,2,13,C.out);
+
+  // --- MOSS SURFACE (top) ---
+  const mossTop=variant==='mossy'?[0,1,2,3]:[0,1,2];
+  // base moss strip
+  mossTop.forEach(y=>{
+    const c = y===0?ms.l : y===1?ms.m : ms.d;
+    const x1=type==='left'?2:0, x2=type==='right'?13:15;
+    row(ct,y,x1,x2,c);
+  });
+
+  // moss bumps (irregular top edge)
+  const bumps = type==='left'
+    ?[4,6,9,12]
+    :type==='right'
+    ?[2,5,8,11]
+    :[1,4,7,10,13];
+  bumps.forEach(x=>{
+    if(x>=0&&x<=15){
+      px(ct,x,0,ms.h);
+      if(variant==='mossy'){px(ct,x,0,ms.h);if(x>0)px(ct,x-1,0,ms.l);}
+    }
+  });
+
+  // Outline on top (moss-to-void)
+  if(type==='left'){
+    row(ct,0,2,15,C.out);
+    // left side outline
+    for(let y=0;y<4;y++)px(ct,2,y,C.out);
+  } else if(type==='right'){
+    row(ct,0,0,13,C.out);
+    for(let y=0;y<4;y++)px(ct,13,y,C.out);
+  } else {
+    row(ct,0,0,15,C.out);
+  }
+
+  // Root / hanging detail (bottom, only on some tiles)
+  if(type==='mid'&&variant!=='dark'){
+    px(ct,4,14,ms.d); px(ct,4,15,bk.d);
+    px(ct,11,14,ms.d); px(ct,11,15,bk.d);
+  }
+  if(variant==='mossy'){
+    // hanging moss strips
+    const drops=type==='left'?[5,10]:type==='right'?[4,9]:[3,7,12];
+    drops.forEach(x=>{
+      if(x<16){px(ct,x,14,ms.m);px(ct,x,15,ms.d);}
+    });
+  }
+}
+
+// ── DRAW SCENE ─────────────────────────────────────────────────
+let variant='normal', size=2;
+
+function setVariant(v){
+  variant=v;
+  document.querySelectorAll('.chip').forEach(b=>{
+    if(['Normal','Musgo','Sombria'].includes(b.textContent))
+      b.classList.toggle('on',b.textContent.toLowerCase()===v||
+        (v==='mossy'&&b.textContent==='Musgo')||
+        (v==='dark'&&b.textContent==='Sombria')||
+        (v==='normal'&&b.textContent==='Normal'));
+  });
+  redrawScene(); redrawTiles();
+}
+function setSize(s){
+  size=s;
+  document.querySelectorAll('.chip').forEach(b=>{
+    if(b.textContent.startsWith('P')||b.textContent.startsWith('M (3')||b.textContent.startsWith('G'))
+      b.classList.toggle('on',
+        (s===2&&b.textContent.startsWith('P'))||
+        (s===3&&b.textContent.startsWith('M (3'))||
+        (s===5&&b.textContent.startsWith('G')));
+  });
+  redrawScene();
+}
+
+function redrawScene(){
+  const sc=document.getElementById('sceneCanvas');
+  const ct=sc.getContext('2d');
+  ct.clearRect(0,0,160,96);
+
+  // Sky gradient (flat)
+  rect(ct,0,0,160,96,C.sk1);
+  // Stars
+  [[12,8],[40,5],[75,12],[110,6],[145,9],[25,18],[95,4]].forEach(([x,y])=>{
+    px(ct,x,y,'#c8d8f0');
+  });
+  // distant fog
+  rect(ct,0,70,160,26,'#1a3a5c');
+
+  // Draw 3 platforms at different heights
+  const placements=[
+    {x:10,  y:72, s:5},
+    {x:70,  y:52, s:size},
+    {x:20,  y:36, s:3},
+  ];
+  placements.forEach(({x,y,s})=>{
+    for(let i=0;i<s;i++){
+      const t=i===0?'left':i===s-1?'right':'mid';
+      const tmp=document.createElement('canvas');tmp.width=16;tmp.height=16;
+      drawTile(tmp.getContext('2d'),t,i===0?'normal':variant);
+      ct.drawImage(tmp,x+i*16,y);
+    }
+  });
+}
+
+// ── TILE SHEET ─────────────────────────────────────────────────
+const TILE_DEFS=[
+  {type:'left', variant:'normal', label:'Cap Esq\n(normal)', w:48,h:48},
+  {type:'mid',  variant:'normal', label:'Middle\n(normal)', w:48,h:48},
+  {type:'right',variant:'normal', label:'Cap Dir\n(normal)', w:48,h:48},
+  {type:'left', variant:'mossy',  label:'Cap Esq\n(musgo)', w:48,h:48},
+  {type:'mid',  variant:'mossy',  label:'Middle\n(musgo)',  w:48,h:48},
+  {type:'right',variant:'mossy',  label:'Cap Dir\n(musgo)', w:48,h:48},
+  {type:'left', variant:'dark',   label:'Cap Esq\n(sombria)',w:48,h:48},
+  {type:'mid',  variant:'dark',   label:'Middle\n(sombria)', w:48,h:48},
+  {type:'right',variant:'dark',   label:'Cap Dir\n(sombria)',w:48,h:48},
+];
+
+function redrawTiles(){
+  const grid=document.getElementById('tileGrid');
+  grid.innerHTML='';
+  TILE_DEFS.forEach(({type,variant:v,label})=>{
+    const cell=document.createElement('div');cell.className='tcell';
+    const cv=document.createElement('canvas');cv.width=16;cv.height=16;
+    cv.style.width='64px';cv.style.height='64px';
+    drawTile(cv.getContext('2d'),type,v);
+    const fl=document.createElement('div');fl.className='fl';fl.textContent=label;
+    cell.appendChild(cv);cell.appendChild(fl);
+    const promptKey=label.replace('\n',' ').trim().replace(/\s+/,' ');
+    cell.onclick=()=>{
+      document.getElementById('promptBox').textContent=PROMPTS[promptKey]||
+        `tree branch ${type} tile ${v} variant, pixel art, 16x16, bark texture, moss on top, dark outline, flat shading, no gradient, transparent background, game tile, retro game asset, crisp pixels`;
+      document.querySelectorAll('.tcell').forEach(c=>c.classList.remove('on'));
+      cell.classList.add('on');
+    };
+    grid.appendChild(cell);
+  });
+}
+
+// ── PALETTE ────────────────────────────────────────────────────
+const srow=document.getElementById('swatches');
+PAL.forEach(({c,n})=>{
+  const sw=document.createElement('div');sw.className='sw';
+  const b=document.createElement('div');b.className='swb';b.style.background=c;
+  const ln=document.createElement('div');ln.className='swn';ln.textContent=n;
+  sw.appendChild(b);sw.appendChild(ln);srow.appendChild(sw);
+});
+
+// init
+redrawScene();
+redrawTiles();
+</script>
+</body>
+</html>

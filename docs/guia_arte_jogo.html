@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guia de Arte — Jungle Climb</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500;700&display=swap');
+
+  :root {
+    --green-deep: #1a3a1a;
+    --green-mid: #2d6a2d;
+    --green-bright: #4caf50;
+    --green-neon: #7fff00;
+    --yellow: #ffd600;
+    --orange: #ff8c00;
+    --brown: #8b5e3c;
+    --cream: #fef9ec;
+    --bark: #3e2a1a;
+    --leaf: #a8d54f;
+    --sky: #87ceeb;
+    --bg: #0e1f0e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--cream);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    padding: 0 0 80px;
+  }
+
+  /* HEADER */
+  .hero {
+    background: linear-gradient(160deg, #0e2e0e 0%, #1a5c1a 50%, #0e2e0e 100%);
+    border-bottom: 3px solid var(--green-neon);
+    padding: 48px 24px 40px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(76,175,80,0.04) 3px, rgba(76,175,80,0.04) 4px);
+    pointer-events: none;
+  }
+  .hero-tag {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--green-neon);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(18px, 4vw, 30px);
+    color: var(--yellow);
+    text-shadow: 3px 3px 0 var(--bark), 0 0 30px rgba(255,214,0,0.4);
+    line-height: 1.5;
+    margin-bottom: 16px;
+  }
+  .hero p {
+    color: var(--leaf);
+    max-width: 600px;
+    margin: 0 auto;
+    font-size: 14px;
+  }
+  .pixel-monkey {
+    font-size: 48px;
+    display: block;
+    margin: 20px auto 0;
+    filter: drop-shadow(0 0 12px rgba(127,255,0,0.5));
+  }
+
+  /* LAYOUT */
+  .container { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+
+  /* SECTION */
+  section { margin-top: 48px; }
+  .section-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: var(--green-neon);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  h2 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(12px, 2.5vw, 16px);
+    color: var(--yellow);
+    margin-bottom: 20px;
+    line-height: 1.6;
+  }
+  h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--green-neon);
+    margin: 20px 0 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  p { color: #c8e6c9; margin-bottom: 12px; }
+
+  /* CARDS */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .card {
+    background: rgba(45,106,45,0.15);
+    border: 1.5px solid rgba(76,175,80,0.3);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .card-icon { font-size: 28px; margin-bottom: 10px; }
+  .card h4 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: var(--yellow);
+    margin-bottom: 10px;
+    line-height: 1.6;
+  }
+  .card p { font-size: 13px; margin: 0; }
+
+  /* PALETA */
+  .palette { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .swatch {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .swatch-color {
+    width: 56px; height: 56px;
+    border-radius: 6px;
+    border: 2px solid rgba(255,255,255,0.1);
+    image-rendering: pixelated;
+  }
+  .swatch span {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    color: #aaa;
+    text-align: center;
+  }
+
+  /* PROMPT BOX */
+  .prompt-section { margin-top: 32px; }
+  .prompt-card {
+    background: #0a1a0a;
+    border: 1.5px solid var(--green-mid);
+    border-left: 4px solid var(--green-neon);
+    border-radius: 8px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .prompt-card-header {
+    background: rgba(45,106,45,0.3);
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .prompt-card-header .badge {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    background: var(--green-mid);
+    color: var(--cream);
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  .prompt-card-header .title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--leaf);
+  }
+  .prompt-body { padding: 16px; }
+  .prompt-text {
+    background: #111c11;
+    border: 1px solid rgba(76,175,80,0.2);
+    border-radius: 6px;
+    padding: 14px 16px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: var(--green-neon);
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-word;
+    position: relative;
+  }
+  .prompt-note {
+    font-size: 12px;
+    color: #81c784;
+    margin-top: 10px;
+    padding-left: 12px;
+    border-left: 2px solid var(--green-mid);
+  }
+
+  /* TEMPLATE BOX */
+  .template-box {
+    background: linear-gradient(135deg, #1a3a1a, #0e2a0e);
+    border: 2px solid var(--yellow);
+    border-radius: 10px;
+    padding: 24px;
+    margin-top: 20px;
+  }
+  .template-box h3 { margin-top: 0; color: var(--yellow); }
+  .template-text {
+    background: #0a1a0a;
+    border: 1px solid rgba(255,214,0,0.2);
+    border-radius: 6px;
+    padding: 14px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: var(--yellow);
+    line-height: 1.9;
+    white-space: pre-wrap;
+  }
+  .var { color: var(--orange); }
+
+  /* WARNING */
+  .warning-list { list-style: none; margin-top: 12px; }
+  .warning-list li {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: rgba(255,140,0,0.08);
+    border: 1px solid rgba(255,140,0,0.2);
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #ffe082;
+  }
+  .warning-list li .icon { font-size: 18px; flex-shrink: 0; }
+  .warning-list li strong { color: var(--orange); }
+
+  /* DIVIDER */
+  hr {
+    border: none;
+    border-top: 1px solid rgba(76,175,80,0.15);
+    margin: 48px 0 0;
+  }
+
+  /* CHECKLIST */
+  .checklist { list-style: none; margin-top: 12px; }
+  .checklist li {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #c8e6c9;
+    border-bottom: 1px solid rgba(76,175,80,0.1);
+    display: flex; gap: 10px;
+  }
+  .checklist li:last-child { border-bottom: none; }
+
+  /* TAG pills */
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .tag {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 5px 10px;
+    border-radius: 3px;
+    background: rgba(45,106,45,0.4);
+    border: 1px solid var(--green-mid);
+    color: var(--leaf);
+  }
+  .tag.yellow { background: rgba(255,214,0,0.1); border-color: var(--yellow); color: var(--yellow); }
+  .tag.orange { background: rgba(255,140,0,0.1); border-color: var(--orange); color: var(--orange); }
+
+  /* COPY button hint */
+  .copy-hint {
+    font-size: 11px;
+    color: #4caf50;
+    opacity: 0.6;
+    text-align: right;
+    margin-top: 4px;
+  }
+
+  /* FOOTER */
+  footer {
+    margin-top: 64px;
+    border-top: 2px solid rgba(76,175,80,0.2);
+    padding: 24px 20px;
+    text-align: center;
+  }
+  footer p {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: #4caf50;
+    opacity: 0.5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="container">
+    <p class="hero-tag">🎮 Direção de Arte — v1.0</p>
+    <h1>JUNGLE CLIMB<br>ART GUIDE</h1>
+    <p>Seu guia prático de estilo visual, paleta de cores e prompts de IA para criar um jogo de pixel art consistente na selva.</p>
+    <span class="pixel-monkey">🐒</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- IDENTIDADE VISUAL -->
+  <section>
+    <p class="section-label">01 — Identidade Visual</p>
+    <h2>ESTILO E ABORDAGEM</h2>
+    <p>Para o seu jogo, o melhor caminho é <strong style="color:var(--yellow)">pixel art 16×16 / 32×32 pixels</strong> com visual "de Game Boy Color moderno" — poucas cores por sprite, sombras sólidas (sem gradiente), contorno escuro definido. Esse estilo é o mais fácil de gerar com IA de forma consistente.</p>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">🎨</div>
+        <h4>RESOLUÇÃO BASE</h4>
+        <p>Sprites em 32×32 px. Tiles de cenário em 16×16 px. Isso dá um visual "chunky" e adorável, ideal para casual.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">💡</div>
+        <h4>ILUMINAÇÃO</h4>
+        <p>Luz vindo sempre do canto superior esquerdo. Sombra sólida abaixo dos objetos. Sem gradientes — apenas dithering simples.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">✏️</div>
+        <h4>CONTORNO</h4>
+        <p>Outline preto (#1a0a00) em todos os sprites. Isso cria unidade visual mesmo que diferentes assets sejam gerados separadamente.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🌿</div>
+        <h4>TEMA</h4>
+        <p>Selva tropical exuberante. Tons de verde escuro com detalhes amarelos e laranjas (frutas). Fundo azul-noite ou céu de entardecer.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PALETA -->
+  <section>
+    <p class="section-label">02 — Cores</p>
+    <h2>PALETA PRINCIPAL</h2>
+    <p>Use <strong style="color:var(--yellow)">sempre as mesmas cores</strong> em todos os seus prompts. Isso é o segredo da consistência. Cole os hex codes no prompt quando precisar de precisão.</p>
+
+    <div class="palette">
+      <div class="swatch"><div class="swatch-color" style="background:#1a3300"></div><span>VERDE<br>ESCURO</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#3a7d00"></div><span>VERDE<br>MID</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#7ec850"></div><span>VERDE<br>CLARO</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#b8e860"></div><span>FOLHA<br>BRILHO</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#5c3010"></div><span>CASCA<br>MARROM</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#ffd600"></div><span>BANANA<br>AMARELO</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#ff6b00"></div><span>FRUTA<br>LARANJA</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#4a90d9"></div><span>CÉU<br>AZUL</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#c87850"></div><span>MACACO<br>PELE</span></div>
+      <div class="swatch"><div class="swatch-color" style="background:#1a0a00"></div><span>OUTLINE<br>PRETO</span></div>
+    </div>
+
+    <p style="margin-top:16px;font-size:13px">💡 <strong>Dica:</strong> Ferramentas como <span style="color:var(--green-neon)">Lospec.com</span> têm paletas prontas de pixel art. A paleta "Pico-8" (16 cores) é ótima para começar.</p>
+  </section>
+
+  <!-- MODELO DE PROMPT -->
+  <section>
+    <p class="section-label">03 — Template</p>
+    <h2>MODELO BASE DE PROMPT</h2>
+    <p>Todo prompt seu deve seguir essa estrutura. As partes em <span style="color:var(--orange)">laranja</span> mudam a cada asset; o restante fica fixo para garantir consistência.</p>
+
+    <div class="template-box">
+      <h3>🔧 TEMPLATE UNIVERSAL</h3>
+      <div class="template-text"><span class="var">[SUJEITO]</span>, pixel art, 32x32, <span class="var">[DESCRIÇÃO VISUAL]</span>,
+dark outline, flat shading, no gradient, no anti-aliasing,
+jungle color palette, warm highlights, dark shadows,
+transparent background, game sprite, top-left light source,
+<span class="var">[ESTILO EXTRA OPCIONAL]</span>, cute cartoon style,
+retro game asset, high contrast, crisp pixels</div>
+    </div>
+
+    <div class="tags" style="margin-top:16px">
+      <span class="tag">🔒 SEMPRE FIXO</span>
+      <span class="tag">pixel art</span>
+      <span class="tag">32x32</span>
+      <span class="tag">dark outline</span>
+      <span class="tag">flat shading</span>
+      <span class="tag">no gradient</span>
+      <span class="tag">transparent background</span>
+      <span class="tag">game sprite</span>
+      <span class="tag yellow">top-left light source</span>
+      <span class="tag orange">🔄 VOCÊ TROCA</span>
+      <span class="tag orange">sujeito</span>
+      <span class="tag orange">descrição</span>
+    </div>
+  </section>
+
+  <!-- PROMPTS POR CATEGORIA -->
+  <section>
+    <p class="section-label">04 — Prompts</p>
+    <h2>PROMPTS POR ELEMENTO</h2>
+
+    <!-- PERSONAGEM -->
+    <div class="prompt-section">
+      <h3>🐒 PERSONAGEM PRINCIPAL</h3>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <span class="badge">IDLE</span>
+          <span class="title">Macaco parado (sprite base)</span>
+        </div>
+        <div class="prompt-body">
+          <div class="prompt-text">small cute monkey, pixel art, 32x32, standing upright,
+big round eyes, long tail curled up, brown fur with lighter belly,
+dark outline, flat shading, no gradient, no anti-aliasing,
+transparent background, game sprite, top-left light source,
+jungle color palette, retro game asset, high contrast, crisp pixels</div>
+          <p class="prompt-note">✦ Este é o sprite base. Guarde a descrição do macaco e repita em TODOS os frames de animação.</p>
+        </div>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <span class="badge">JUMP</span>
+          <span class="title">Macaco saltando</span>
+        </div>
+        <div class="prompt-body">
+          <div class="prompt-text">small cute monkey, pixel art, 32x32, jumping pose,
+arms wide open, legs bent, big round eyes, long tail trailing behind,
+brown fur with lighter belly, dark outline, flat shading, no gradient,
+transparent background, game sprite, top-left light source,
+action pose, retro game asset, crisp pixels</div>
+        </div>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <span class="badge">CLIMB</span>
+          <span class="title">Macaco escalando cipó</span>
+        </div>
+        <div class="prompt-body">
+          <div class="prompt-text">small cute monkey, pixel art, 32x32, climbing pose,
+both hands gripping vine, arms raised up, legs bent around vine,
+brown fur with lighter belly, big round eyes, dark outline, flat shading,
+no gradient, transparent background, game sprite,
+top-left light source, retro game asset, crisp pixels</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENÁRIO -->
+    <h3>🌿 CENÁRIO (TILES)</h3>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">BG</span>
+        <span class="title">Fundo de selva (tiling)</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">jungle background tile, pixel art, 16x16, seamless pattern,
+dense tropical leaves, dark greens and deep blues, misty atmosphere,
+flat shading, no gradient, no characters, tileable texture,
+retro game background, top-left light source, crisp pixels</div>
+        <p class="prompt-note">✦ Para fundos, use 16×16 tileáveis. Gere variações com "layer 1 (far)", "layer 2 (mid)", "layer 3 (near)" para parallax.</p>
+      </div>
+    </div>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">PLATFORM</span>
+        <span class="title">Plataforma de galho</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">wooden tree branch platform, pixel art, 64x16,
+rough bark texture, mossy top surface, small leaves,
+dark brown with green highlights, dark outline, flat shading,
+no gradient, transparent background, game tile,
+top-left light source, retro game asset, crisp pixels</div>
+      </div>
+    </div>
+
+    <!-- CIPÓ -->
+    <h3>🌱 CIPÓ DE ESCALADA</h3>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">VINE</span>
+        <span class="title">Segmento de cipó (tileável vertical)</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">jungle vine segment, pixel art, 8x16, vertical rope-like plant,
+twisted green and brown, small leaves on sides, dark outline,
+flat shading, no gradient, transparent background,
+seamless vertical tile, retro game asset, crisp pixels</div>
+        <p class="prompt-note">✦ Gere um segmento do meio + ponta de cima + ponta de baixo para montar cipós de qualquer tamanho.</p>
+      </div>
+    </div>
+
+    <!-- FRUTAS -->
+    <h3>🍌 FRUTAS COLETÁVEIS</h3>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">ITEM</span>
+        <span class="title">Banana (item principal)</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">banana bunch, pixel art, 16x16, bright yellow with small brown spots,
+curved shape, shiny highlight, dark outline, flat shading,
+no gradient, transparent background, collectible game item,
+top-left light source, retro game asset, crisp pixels</div>
+      </div>
+    </div>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">ITEM</span>
+        <span class="title">Fruta exótica (variação)</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">exotic tropical fruit, pixel art, 16x16, vibrant orange-red color,
+round shape, shiny highlight spot, small leaf on top, dark outline,
+flat shading, no gradient, transparent background, collectible game item,
+top-left light source, retro game asset, crisp pixels</div>
+      </div>
+    </div>
+
+    <!-- POWER-UPS -->
+    <h3>⚡ POWER-UPS</h3>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">POWERUP</span>
+        <span class="title">Dobro de frutas (x2)</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">glowing golden banana with x2 symbol, pixel art, 16x16,
+sparkling golden yellow, small stars around it, coin-like glow,
+dark outline, flat shading, transparent background,
+power-up game item, retro game asset, crisp pixels</div>
+        <p class="prompt-note">✦ Dica: adicione "glowing aura" ou "magical sparkle" para diferenciar power-ups de itens normais.</p>
+      </div>
+    </div>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">POWERUP</span>
+        <span class="title">Pulo duplo (botas / folha)</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">enchanted leaf feather, pixel art, 16x16, glowing green with blue sparkles,
+light and airy appearance, upward motion lines, magical glow,
+dark outline, flat shading, transparent background,
+power-up game item, retro game asset, crisp pixels</div>
+      </div>
+    </div>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">POWERUP</span>
+        <span class="title">Chicote de cipó</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">glowing vine whip item, pixel art, 16x16, coiled green vine
+with golden magical glow, small leaves, power trail effect,
+dark outline, flat shading, transparent background,
+power-up game item, retro game asset, crisp pixels</div>
+      </div>
+    </div>
+
+    <!-- UI -->
+    <h3>🖼️ INTERFACE (UI)</h3>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">UI</span>
+        <span class="title">Tela inicial — fundo e logo</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">jungle game title screen background, pixel art, 320x480,
+tall vertical format, lush tropical forest, giant trees,
+vines hanging, morning mist, warm sunrays filtering through canopy,
+vibrant greens and yellows, no UI elements, no text,
+retro game background, crisp pixels, detailed scene</div>
+        <p class="prompt-note">✦ Para telas de UI, gere o fundo separado. Adicione texto e botões com código (CSS/HTML) para controle total.</p>
+      </div>
+    </div>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">UI</span>
+        <span class="title">Frame / bordas de painel UI</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">wooden frame border for game UI panel, pixel art, 9-slice ready,
+carved wood texture, vine decoration on corners, mossy details,
+brown and green tones, dark outline, flat shading,
+transparent center, retro game UI element, crisp pixels</div>
+        <p class="prompt-note">✦ "9-slice" significa que a borda pode ser esticada sem distorcer. Ideal para janelas de pause, game over, etc.</p>
+      </div>
+    </div>
+
+    <div class="prompt-card">
+      <div class="prompt-card-header">
+        <span class="badge">UI</span>
+        <span class="title">Botão (estado normal)</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-text">jungle game button, pixel art, 80x24, wooden plank shape,
+carved surface, small leaf decorations, warm brown tones,
+ready for text overlay, dark outline, flat shading,
+transparent background, retro game UI, crisp pixels</div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- PROBLEMAS E SOLUÇÕES -->
+  <section>
+    <p class="section-label">05 — Cuidados</p>
+    <h2>PROBLEMAS COMUNS E COMO EVITAR</h2>
+
+    <ul class="warning-list">
+      <li>
+        <span class="icon">⚠️</span>
+        <div>
+          <strong>Inconsistência entre sprites</strong><br>
+          Cada geração pode sair diferente. Solução: salve os prompts que deram certo e sempre reutilize <em>exatamente o mesmo texto</em> para o mesmo personagem. Nunca reescreva do zero.
+        </div>
+      </li>
+      <li>
+        <span class="icon">⚠️</span>
+        <div>
+          <strong>IA ignora "32x32" no tamanho</strong><br>
+          Ferramentas de IA geram na resolução delas, não em 32px. Você precisará <strong>redimensionar/pixelar</strong> no Photoshop, GIMP ou <a href="https://lospec.com/pixel-art-scaler/" style="color:var(--green-neon)">Lospec Pixel Art Scaler</a> depois.
+        </div>
+      </li>
+      <li>
+        <span class="icon">⚠️</span>
+        <div>
+          <strong>Muitos detalhes = arte ilegível em jogo</strong><br>
+          Quanto menor o sprite, menos detalhe cabe. Se o macaco vai aparecer em 32px na tela, simplifique: olhos grandes, formas geométricas claras, pouca cor.
+        </div>
+      </li>
+      <li>
+        <span class="icon">⚠️</span>
+        <div>
+          <strong>Anti-aliasing / bordas suaves</strong><br>
+          IAs tendem a gerar imagens com bordas suavizadas. Inclua sempre <strong>"no anti-aliasing, crisp pixels, hard edges"</strong> no prompt. E se ainda vier suavizado, use o filtro "Nearest Neighbor" ao redimensionar.
+        </div>
+      </li>
+      <li>
+        <span class="icon">⚠️</span>
+        <div>
+          <strong>Fundo branco ao invés de transparente</strong><br>
+          Nem toda IA exporta com fundo transparente. Use ferramentas como <a href="https://remove.bg" style="color:var(--green-neon)">remove.bg</a> ou GIMP para remover o fundo branco depois de gerar.
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <!-- FERRAMENTAS -->
+  <section>
+    <p class="section-label">06 — Ferramentas</p>
+    <h2>FERRAMENTAS RECOMENDADAS</h2>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">🤖</div>
+        <h4>GERAÇÃO DE ARTE IA</h4>
+        <p><strong style="color:var(--leaf)">Midjourney</strong> — melhor qualidade para pixel art consistente.<br><br><strong style="color:var(--leaf)">Leonardo.ai</strong> — gratuito, tem modelos pixel art específicos.<br><br><strong style="color:var(--leaf)">DALL-E 3</strong> — fácil de usar, boa para itens isolados.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">✏️</div>
+        <h4>EDIÇÃO PIXEL ART</h4>
+        <p><strong style="color:var(--leaf)">Aseprite</strong> — padrão da indústria, pago (~$20).<br><br><strong style="color:var(--leaf)">Libresprite</strong> — versão gratuita do Aseprite.<br><br><strong style="color:var(--leaf)">Piskel.com</strong> — 100% gratuito, no browser.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎨</div>
+        <h4>PALETAS E REFERÊNCIA</h4>
+        <p><strong style="color:var(--leaf)">Lospec.com</strong> — paletas de pixel art prontas.<br><br><strong style="color:var(--leaf)">itch.io</strong> — assets gratuitos de pixel art para referência.<br><br><strong style="color:var(--leaf)">Pinterest</strong> — busque "jungle pixel art game" para referências visuais.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRÓXIMOS PASSOS -->
+  <section>
+    <p class="section-label">07 — Roteiro</p>
+    <h2>POR ONDE COMEÇAR</h2>
+    <p>Sugestão de ordem de criação para não se perder:</p>
+
+    <ul class="checklist">
+      <li><span>1️⃣</span> Gere o sprite idle do macaco (é a referência de tudo)</li>
+      <li><span>2️⃣</span> Crie o tile de plataforma (galho de árvore)</li>
+      <li><span>3️⃣</span> Crie o segmento de cipó</li>
+      <li><span>4️⃣</span> Gere a banana (item principal)</li>
+      <li><span>5️⃣</span> Teste tudo no jogo antes de criar mais arte</li>
+      <li><span>6️⃣</span> Adicione frames de animação (pulo, escalada)</li>
+      <li><span>7️⃣</span> Crie o fundo de cenário em camadas</li>
+      <li><span>8️⃣</span> Por último: UI e telas de menu</li>
+    </ul>
+
+    <p style="margin-top:20px; color: #81c784; font-size:13px">💡 <strong>Regra de ouro:</strong> Jogabilidade primeiro, arte depois. Um jogo divertido com arte placeholder vale mais que arte bonita com gameplay ruim.</p>
+  </section>
+
+</div>
+
+<footer>
+  <div class="container">
+    <p>JUNGLE CLIMB — ART GUIDE v1.0<br>Desenvolvido com ❤️ para iniciantes em game dev<br>Evolua esse guia aos poucos 🌿</p>
+  </div>
+</footer>
+
+</body>
+</html>

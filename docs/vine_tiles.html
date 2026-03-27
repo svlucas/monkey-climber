@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vine Tiles — Jungle Climb</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500&display=swap');
+:root {
+  --bg:#0e1f0e;--card:rgba(45,106,45,0.12);--border:rgba(76,175,80,0.22);
+  --green:#4caf50;--neon:#7fff00;--yellow:#ffd600;--cream:#fef9ec;
+  --leaf:#a8d54f;--muted:#6a9a6a;--orange:#ff8c00;--fn:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:24px 20px 60px;}
+.container{max-width:900px;margin:0 auto;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(12px,2.3vw,17px);color:var(--yellow);
+   text-shadow:2px 2px 0 #3a1a00;margin-bottom:4px;line-height:1.6;}
+.subtitle{color:var(--muted);font-size:12px;margin-bottom:30px;}
+.sec-label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--neon);
+           letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+.section{margin-bottom:34px;}
+hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
+
+.preview-wrap{background:#162d16;border-radius:12px;border:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:16px;}
+#sceneCanvas{image-rendering:pixelated;image-rendering:crisp-edges;width:100%;max-width:480px;height:auto;display:block;border-radius:8px;background:#1a3a5c;}
+
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;}
+.ctrl-group{display:flex;flex-direction:column;gap:6px;}
+.ctrl-lbl{font-size:10px;color:var(--muted);}
+.chips{display:flex;gap:6px;flex-wrap:wrap;}
+.chip{padding:5px 14px;font-size:10px;font-family:var(--fn);border-radius:100px;
+      border:1px solid rgba(76,175,80,0.35);background:rgba(45,106,45,0.1);
+      color:var(--muted);cursor:pointer;text-transform:uppercase;letter-spacing:.06em;transition:all .15s;}
+.chip:hover{border-color:var(--green);color:var(--leaf);}
+.chip.on{border-color:var(--neon);color:var(--neon);background:rgba(127,255,0,0.06);}
+
+.pills{display:flex;gap:8px;flex-wrap:wrap;}
+.pill{font-size:11px;color:var(--muted);background:rgba(45,106,45,0.15);border:1px solid var(--border);border-radius:100px;padding:4px 12px;display:inline-flex;gap:6px;align-items:center;width:fit-content;}
+.pill strong{color:var(--cream);font-weight:500;}
+
+.tile-grid{display:flex;gap:14px;flex-wrap:wrap;}
+.tcell{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;border-radius:10px;cursor:pointer;border:1px solid var(--border);background:rgba(45,106,45,0.06);transition:all .15s;}
+.tcell:hover{border-color:var(--green);}
+.tcell.on{border-color:var(--neon);background:rgba(127,255,0,0.04);}
+.tcell canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#1a3a5c;border-radius:5px;}
+.tcell .fl{font-family:'Press Start 2P',monospace;font-size:6px;color:var(--muted);text-align:center;line-height:1.6;}
+
+.sw-row{display:flex;gap:10px;flex-wrap:wrap;}
+.sw{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.swb{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);}
+.swn{font-size:8px;color:var(--muted);}
+
+.prompt-box{background:rgba(10,26,10,0.7);border:1px solid var(--border);border-left:3px solid var(--neon);border-radius:8px;padding:12px 16px;font-size:11px;color:var(--leaf);line-height:1.8;word-break:break-word;}
+
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+.gcard{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;}
+.gcard h4{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:8px;line-height:1.7;}
+.gcard p{font-size:11px;color:var(--muted);line-height:1.7;}
+
+/* assembly diagram */
+.asm-wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:10px;}
+.asm-vine{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.asm-lbl{font-size:9px;color:var(--muted);margin-top:6px;text-align:center;}
+.asm-arrow{font-size:18px;color:var(--muted);align-self:center;margin-top:20px;}
+.asm-tag{font-family:'Press Start 2P',monospace;font-size:7px;padding:3px 8px;border-radius:3px;margin-bottom:4px;}
+.tag-top{background:rgba(255,140,0,0.12);border:1px solid rgba(255,140,0,0.35);color:var(--orange);}
+.tag-mid{background:rgba(127,255,0,0.07);border:1px solid rgba(127,255,0,0.25);color:var(--neon);}
+.tag-bot{background:rgba(255,140,0,0.12);border:1px solid rgba(255,140,0,0.35);color:var(--orange);}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>🌱 VINE TILE SHEET</h1>
+  <p class="subtitle">Cipós de escalada — sistema de tiles · 8 × 16 px · Pixel Art</p>
+
+  <!-- SCENE PREVIEW -->
+  <div class="section">
+    <div class="sec-label">01 — Cena de preview</div>
+    <div class="preview-wrap">
+      <canvas id="sceneCanvas" width="120" height="144"></canvas>
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Variante de cipó</span>
+          <div class="chips">
+            <button class="chip on" onclick="setVariant('normal')">Normal</button>
+            <button class="chip" onclick="setVariant('dry')">Seco</button>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Comprimento</span>
+          <div class="chips">
+            <button class="chip on" onclick="setLen(3)">Curto (3)</button>
+            <button class="chip" onclick="setLen(5)">Médio (5)</button>
+            <button class="chip" onclick="setLen(7)">Longo (7)</button>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Animação</span>
+          <div class="chips">
+            <button class="chip on" id="animBtn" onclick="toggleAnim()">Swing ON</button>
+          </div>
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill">Tile base <strong>8 × 16 px</strong></span>
+        <span class="pill">Sistema <strong>Top · Mid · Bottom</strong></span>
+        <span class="pill">Animação <strong>swing 2 frames</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- ASSEMBLY DIAGRAM -->
+  <div class="section">
+    <div class="sec-label">02 — Como montar cipós</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">
+      Use o sistema de 3 tiles empilhados verticalmente.
+      O tile <span style="color:var(--orange)">top</span> se prende à plataforma ou teto,
+      o <span style="color:var(--neon)">mid</span> é repetido para o comprimento desejado,
+      e o <span style="color:var(--orange)">bottom</span> é a ponta solta que balança.
+    </p>
+    <div class="asm-wrap">
+      <div class="asm-vine">
+        <span class="asm-tag tag-top">TOP</span>
+        <canvas id="asmTop" width="8" height="16" style="image-rendering:pixelated;width:40px;height:80px;background:#1a3a5c;border-radius:4px;"></canvas>
+        <span class="asm-tag tag-mid" style="margin-top:2px;">MID ×3</span>
+        <canvas id="asmMid" width="8" height="48" style="image-rendering:pixelated;width:40px;height:240px;background:#1a3a5c;border-radius:4px;"></canvas>
+        <span class="asm-tag tag-bot" style="margin-top:2px;">BOTTOM</span>
+        <canvas id="asmBot" width="8" height="16" style="image-rendering:pixelated;width:40px;height:80px;background:#1a3a5c;border-radius:4px;"></canvas>
+        <div class="asm-lbl">cipó completo<br>(5 tiles = 80px)</div>
+      </div>
+      <div class="asm-arrow">→</div>
+      <div style="display:flex;flex-direction:column;gap:6px;max-width:320px;">
+        <p style="font-size:11px;color:var(--muted);line-height:1.8;">
+          <strong style="color:var(--leaf)">Top:</strong> tem nó de amarração (loop) para parecer preso.<br>
+          <strong style="color:var(--leaf)">Mid:</strong> tileável verticalmente, padrão de torção se repete a cada 2 tiles.<br>
+          <strong style="color:var(--leaf)">Bottom:</strong> ponta afinada, levemente curvada para o lado — dá sensação de movimento.
+        </p>
+        <p style="font-size:11px;color:var(--muted);line-height:1.8;">
+          💡 Gere sempre o mid com <em>"seamless vertical tile"</em> no prompt para evitar emendas visíveis.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- TILE SHEET -->
+  <div class="section">
+    <div class="sec-label">03 — Tiles individuais</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Clique em um tile para ver o prompt correspondente.</p>
+    <div class="tile-grid" id="tileGrid"></div>
+  </div>
+
+  <hr>
+
+  <!-- PALETTE -->
+  <div class="section">
+    <div class="sec-label">04 — Paleta de cores</div>
+    <div class="sw-row" id="swatches"></div>
+  </div>
+
+  <hr>
+
+  <!-- PROMPT -->
+  <div class="section">
+    <div class="sec-label">05 — Prompt sugerido</div>
+    <div class="prompt-box" id="promptBox">
+      jungle vine TOP tile, pixel art, 8x16, vertical rope-like plant, twisted green and brown, knotted top loop to attach to branch, small leaves on sides, dark outline, flat shading, no gradient, transparent background, seamless bottom edge, retro game asset, crisp pixels
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- GUIDE -->
+  <div class="section">
+    <div class="sec-label">06 — Notas de implementação</div>
+    <div class="guide">
+      <div class="gcard">
+        <h4>HITBOX DO CIPÓ</h4>
+        <p>Use apenas as 3-4 colunas centrais (pixels 2-5) como hitbox de escalada. O macaco "abraça" o centro.</p>
+      </div>
+      <div class="gcard">
+        <h4>ANIMAÇÃO SWING</h4>
+        <p>2 frames: cipó reto e cipó inclinado 1px. Velocidade 4-6 fps quando idle. Quando o macaco estiver nele, pare o swing.</p>
+      </div>
+      <div class="gcard">
+        <h4>VARIANTE SECO</h4>
+        <p>Para fases mais avançadas. Use tons marrom-acinzentados e sem folhas — transmite perigo ou cipó fraco.</p>
+      </div>
+      <div class="gcard">
+        <h4>PRÓXIMO PASSO</h4>
+        <p>Com plataformas + cipós prontos, temos o núcleo visual do jogo. Podemos partir para frutas e itens.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── PALETTE ────────────────────────────────────────────────────
+const C={
+  out:'#1a0a00',
+  vd:'#2a4a10', vm:'#3a6a18', vl:'#5a9030', vh:'#7ab848',  // vine green
+  bd:'#4a3010', bm:'#6a4a20', bl:'#8a6a40',               // bark/rope brown
+  ld:'#1a3208', ll:'#4a7820',                              // leaf
+  dryd:'#5a4020', drym:'#7a5a30', dryl:'#9a7a50',         // dry vine
+  sk:'#1a3a5c', sk2:'#2a5a8c',
+};
+const PAL=[
+  {c:C.vd,n:'Vine Dk'},{c:C.vm,n:'Vine Mid'},{c:C.vl,n:'Vine Lt'},{c:C.vh,n:'Vine Hi'},
+  {c:C.bd,n:'Bark Dk'},{c:C.bm,n:'Bark Mid'},{c:C.bl,n:'Bark Lt'},
+  {c:C.ld,n:'Leaf Dk'},{c:C.ll,n:'Leaf Lt'},{c:C.out,n:'Outline'},
+];
+
+// ── PROMPTS ────────────────────────────────────────────────────
+const PROMPTS={
+  'Top\n(normal)':'jungle vine TOP tile, pixel art, 8x16, vertical rope-like plant, twisted green and brown, knotted top loop to attach to branch, small leaves on sides, dark outline, flat shading, no gradient, transparent background, seamless bottom edge, retro game asset, crisp pixels',
+  'Mid\n(normal)':'jungle vine MIDDLE TILE, pixel art, 8x16, seamless vertical tile, twisted green rope, subtle twist pattern every 2 tiles, small leaf detail on left side, dark outline, flat shading, no gradient, transparent background, tileable top and bottom edges, retro game asset, crisp pixels',
+  'Bottom\n(normal)':'jungle vine BOTTOM TIP tile, pixel art, 8x16, tapered end, slightly curved, twisted green rope thinning to a point, last small leaf, dark outline, flat shading, no gradient, transparent background, seamless top edge, retro game asset, crisp pixels',
+  'Top\n(seco)':'dry dead vine TOP tile, pixel art, 8x16, withered twisted rope, grey-brown tones, no leaves, knotted top loop, cracked texture detail, dark outline, flat shading, no gradient, transparent background, seamless bottom edge, retro game asset, crisp pixels',
+  'Mid\n(seco)':'dry dead vine MIDDLE TILE, pixel art, 8x16, seamless vertical, withered rope, brown-grey tones, no leaves, slight crack details, dark outline, flat shading, no gradient, transparent background, tileable, retro game asset, crisp pixels',
+  'Bottom\n(seco)':'dry dead vine BOTTOM TIP, pixel art, 8x16, withered rope tip, frayed end, grey-brown tones, no leaves, dark outline, flat shading, no gradient, transparent background, seamless top edge, retro game asset, crisp pixels',
+};
+
+// ── DRAW VINE TILE ─────────────────────────────────────────────
+function px(ct,x,y,c){ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+function col(ct,x,y1,y2,c){ct.fillStyle=c;ct.fillRect(x,y1,1,y2-y1+1);}
+
+function getColors(variant){
+  if(variant==='dry') return {d:C.dryd,m:C.drym,l:C.dryl,h:C.dryl,bd:C.dryd,bl:C.drym,leaf:false};
+  return {d:C.vd,m:C.vm,l:C.vl,h:C.vh,bd:C.bd,bl:C.bm,leaf:true,wide:false};
+}
+
+function drawVine(ct,type,variant,swing=0){
+  // sw: -1=left, 0=straight, 1=right
+  ct.clearRect(0,0,8,ct.canvas.height);
+  const H=ct.canvas.height;
+  const cv=getColors(variant);
+  const cx=swing===0?3:swing<0?2:4; // center column shifts with swing
+
+  for(let y=0;y<H;y++){
+    const twist=(y%8<4);
+    // main rope — 3 pixels wide
+    const c1=twist?cv.d:cv.bd;
+    const c2=twist?cv.m:cv.bm;
+    const c3=twist?cv.l:cv.l;
+    px(ct,cx-1,y,C.out);
+    px(ct,cx,  y,c2);
+    px(ct,cx+1,y,c1);
+    if(cx-1>0) px(ct,cx-2,y,C.out);
+    if(cx+2<8) px(ct,cx+2,y,C.out);
+    // highlight
+    if(y%4===1) px(ct,cx,y,cv.h);
+    // thick variant — extra pixel
+    if(cv.wide){
+      if(cx-2>=0) px(ct,cx-2,y,c3);
+      if(cx+2<8)  px(ct,cx+2,y,c3);
+    }
+  }
+
+  // LEAF pairs at intervals
+  if(cv.leaf){
+    const leafY=type==='top'?[6,12]:type==='mid'?[2,8,14]:type==='bot'?[3]:[2,8,14];
+    leafY.forEach(y=>{
+      if(y<H){
+        // left leaf
+        px(ct,cx-2,y,C.out); px(ct,cx-3,y,cv.l); px(ct,cx-3,y+1,cv.d);
+        // right leaf
+        px(ct,cx+2,y,C.out); px(ct,cx+3,y,cv.l); px(ct,cx+3,y+1,cv.d);
+      }
+    });
+  }
+
+  // TOP: knot loop
+  if(type==='top'){
+    px(ct,cx-2,0,C.out);px(ct,cx-1,0,cv.d);px(ct,cx,0,cv.m);
+    px(ct,cx+1,0,cv.d);px(ct,cx+2,0,C.out);
+    px(ct,cx-2,1,cv.d);px(ct,cx+2,1,cv.d);
+    px(ct,cx-2,2,C.out);px(ct,cx+2,2,C.out);
+  }
+
+  // BOTTOM: taper + curve
+  if(type==='bot'){
+    const tipY=H-4;
+    // narrow the rope
+    px(ct,cx-1,tipY,C.out);
+    px(ct,cx,  tipY,cv.m);
+    px(ct,cx+1,tipY,C.out);
+    px(ct,cx,tipY+1,cv.d);
+    px(ct,cx-1,tipY+1,C.out);
+    // curved tip (swings)
+    const tx=cx+(swing>=0?1:-1);
+    if(tx>=0&&tx<8){
+      px(ct,tx,tipY+2,cv.d);
+      px(ct,tx,tipY+3,C.out);
+    }
+  }
+}
+
+// ── SCENE ──────────────────────────────────────────────────────
+let variant='normal', vineLen=3, animOn=true, animFrame=0;
+let rafId=null, lastT=0;
+
+function setVariant(v){
+  variant=v;
+    document.querySelectorAll('.chip').forEach(b=>{
+    if(['Normal','Seco'].includes(b.textContent))
+      b.classList.toggle('on',
+        (v==='normal'&&b.textContent==='Normal')||
+        (v==='dry'&&b.textContent==='Seco'));
+  });
+  redrawTiles(); buildAsm();
+}
+function setLen(l){
+  vineLen=l;
+  document.querySelectorAll('.chip').forEach(b=>{
+    if(b.textContent.startsWith('Curto')||b.textContent.startsWith('Médio')||b.textContent.startsWith('Longo'))
+      b.classList.toggle('on',
+        (l===3&&b.textContent.startsWith('Curto'))||
+        (l===5&&b.textContent.startsWith('Médio'))||
+        (l===7&&b.textContent.startsWith('Longo')));
+  });
+}
+function toggleAnim(){
+  animOn=!animOn;
+  document.getElementById('animBtn').textContent='Swing '+(animOn?'ON':'OFF');
+  document.getElementById('animBtn').classList.toggle('on',animOn);
+}
+
+function drawScene(sw){
+  const sc=document.getElementById('sceneCanvas');
+  const ct=sc.getContext('2d');
+  ct.clearRect(0,0,120,144);
+
+  // sky
+  ct.fillStyle=C.sk; ct.fillRect(0,0,120,144);
+  [[10,8],[45,5],[80,11],[115,6],[28,20],[95,4]].forEach(([x,y])=>{
+    ct.fillStyle='#c8d8f0';ct.fillRect(x,y,1,1);
+  });
+  // canopy fog
+  ct.fillStyle='rgba(26,58,92,0.4)';ct.fillRect(0,100,120,44);
+
+  // branch at top
+  ct.fillStyle='#5c3e28';ct.fillRect(0,16,120,6);
+  ct.fillStyle='#3a6a18';ct.fillRect(0,14,120,3);
+  ct.fillStyle=C.out;ct.fillRect(0,13,120,1);
+
+  // ground platform
+  ct.fillStyle='#5c3e28';ct.fillRect(0,130,120,14);
+  ct.fillStyle='#3a6a18';ct.fillRect(0,128,120,3);
+  ct.fillStyle=C.out;ct.fillRect(0,127,120,1);
+
+  // Draw 3 vines at different x positions
+  const positions=[20,55,90];
+  const lens=[vineLen,Math.max(2,vineLen-1),Math.min(7,vineLen+1)];
+
+  positions.forEach((vx,i)=>{
+    const vl=lens[i];
+    const totalH=vl*16;
+    const y0=22;
+    // top tile
+    const topC=document.createElement('canvas');topC.width=8;topC.height=16;
+    drawVine(topC.getContext('2d'),'top',variant,sw);
+    ct.drawImage(topC,vx,y0);
+    // mid tiles
+    for(let m=1;m<vl-1;m++){
+      const midC=document.createElement('canvas');midC.width=8;midC.height=16;
+      drawVine(midC.getContext('2d'),'mid',variant,sw*(m%2===0?1:-1));
+      ct.drawImage(midC,vx,y0+m*16);
+    }
+    // bot tile
+    if(vl>1){
+      const botC=document.createElement('canvas');botC.width=8;botC.height=16;
+      drawVine(botC.getContext('2d'),'bot',variant,sw);
+      ct.drawImage(botC,vx,y0+(vl-1)*16);
+    }
+  });
+}
+
+// animation loop
+(function tick(ts){
+  rafId=requestAnimationFrame(tick);
+  if(ts-lastT<200)return;
+  lastT=ts;
+  if(animOn)animFrame=(animFrame+1)%4;
+  const swings=[0,1,0,-1];
+  drawScene(swings[animFrame]);
+})(0);
+
+// ── ASSEMBLY DIAGRAM ──────────────────────────────────────────
+function buildAsm(){
+  const topC=document.getElementById('asmTop');
+  drawVine(topC.getContext('2d'),'top',variant,0);
+  const midC=document.getElementById('asmMid');
+  const mct=midC.getContext('2d');
+  mct.clearRect(0,0,8,48);
+  for(let i=0;i<3;i++){
+    const tmp=document.createElement('canvas');tmp.width=8;tmp.height=16;
+    drawVine(tmp.getContext('2d'),'mid',variant,0);
+    mct.drawImage(tmp,0,i*16);
+  }
+  const botC=document.getElementById('asmBot');
+  drawVine(botC.getContext('2d'),'bot',variant,0);
+}
+
+// ── TILE SHEET ─────────────────────────────────────────────────
+const TILE_DEFS=[
+  {type:'top',variant:'normal',label:'Top\n(normal)',w:8,h:16},
+  {type:'mid',variant:'normal',label:'Mid\n(normal)',w:8,h:16},
+  {type:'bot',variant:'normal',label:'Bottom\n(normal)',w:8,h:16},
+
+  {type:'top',variant:'dry',   label:'Top\n(seco)',  w:8,h:16},
+  {type:'mid',variant:'dry',   label:'Mid\n(seco)',  w:8,h:16},
+  {type:'bot',variant:'dry',   label:'Bottom\n(seco)',w:8,h:16},
+];
+
+function redrawTiles(){
+  const grid=document.getElementById('tileGrid');
+  grid.innerHTML='';
+  TILE_DEFS.forEach(({type,variant:v,label})=>{
+    const cell=document.createElement('div');cell.className='tcell';
+    const cv=document.createElement('canvas');cv.width=8;cv.height=16;
+    cv.style.width='48px';cv.style.height='96px';
+    drawVine(cv.getContext('2d'),type,v,0);
+    const fl=document.createElement('div');fl.className='fl';fl.textContent=label;
+    cell.appendChild(cv);cell.appendChild(fl);
+    cell.onclick=()=>{
+      document.getElementById('promptBox').textContent=PROMPTS[label]||'';
+      document.querySelectorAll('.tcell').forEach(c=>c.classList.remove('on'));
+      cell.classList.add('on');
+    };
+    grid.appendChild(cell);
+  });
+}
+
+// ── PALETTE ────────────────────────────────────────────────────
+PAL.forEach(({c,n})=>{
+  const srow=document.getElementById('swatches');
+  const sw=document.createElement('div');sw.className='sw';
+  const b=document.createElement('div');b.className='swb';b.style.background=c;
+  const ln=document.createElement('div');ln.className='swn';ln.textContent=n;
+  sw.appendChild(b);sw.appendChild(ln);srow.appendChild(sw);
+});
+
+// init
+buildAsm();
+redrawTiles();
+document.getElementById('animBtn').classList.add('on');
+</script>
+</body>
+</html>
