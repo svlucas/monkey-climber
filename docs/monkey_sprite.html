@@ -21,18 +21,16 @@ h1{font-family:'Press Start 2P',monospace;font-size:clamp(13px,2.5vw,18px);color
 .sec-label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--neon);
            letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
 .preview-row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;}
-#mainCanvas{
-  image-rendering:pixelated;image-rendering:crisp-edges;
+#mainCanvas{image-rendering:pixelated;image-rendering:crisp-edges;
   width:256px;height:256px;border-radius:12px;
-  border:1px solid var(--border);background:#162d16;flex-shrink:0;
-}
+  border:1px solid var(--border);background:#162d16;flex-shrink:0;}
 .side{display:flex;flex-direction:column;gap:16px;flex:1;min-width:200px;}
 .info-pills{display:flex;flex-direction:column;gap:6px;}
 .pill{font-size:11px;color:var(--muted);background:rgba(45,106,45,0.15);
       border:1px solid var(--border);border-radius:100px;
       padding:4px 12px;display:inline-flex;gap:6px;align-items:center;width:fit-content;}
 .pill strong{color:var(--cream);font-weight:500;}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;}
 .chip{padding:5px 14px;font-size:10px;font-family:var(--font);border-radius:100px;
       border:1px solid rgba(76,175,80,0.35);background:rgba(45,106,45,0.1);
       color:var(--muted);cursor:pointer;text-transform:uppercase;
@@ -42,13 +40,13 @@ h1{font-family:'Press Start 2P',monospace;font-size:clamp(13px,2.5vw,18px);color
 .speed-row{display:flex;align-items:center;gap:10px;}
 .speed-row input{flex:1;max-width:110px;accent-color:var(--green);}
 .speed-row span{font-size:11px;color:var(--muted);min-width:45px;}
-.lbl{font-size:11px;color:var(--muted);margin-bottom:6px;}
+.lbl{font-size:11px;color:var(--muted);margin-bottom:4px;}
+.group-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;}
 hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 .frames{display:flex;gap:10px;flex-wrap:wrap;}
 .fcell{display:flex;flex-direction:column;align-items:center;gap:5px;
        cursor:pointer;padding:10px;border-radius:10px;
-       border:1px solid var(--border);background:rgba(45,106,45,0.06);
-       transition:all .15s;}
+       border:1px solid var(--border);background:rgba(45,106,45,0.06);transition:all .15s;}
 .fcell:hover{border-color:var(--green);}
 .fcell.on{border-color:var(--neon);background:rgba(127,255,0,0.04);}
 .fcell canvas{image-rendering:pixelated;image-rendering:crisp-edges;
@@ -62,7 +60,7 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
             border-left:3px solid var(--neon);border-radius:8px;
             padding:12px 16px;font-size:11px;color:var(--leaf);
             line-height:1.8;word-break:break-word;}
-.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
 .gcard{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;}
 .gcard h4{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:8px;line-height:1.7;}
 .gcard p{font-size:11px;color:var(--muted);line-height:1.7;}
@@ -70,10 +68,9 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 </head>
 <body>
 <div class="container">
-  <h1>🐒 MONKEY SPRITE SHEET</h1>
-  <p class="subtitle">Personagem principal — Jungle Climb · 32 × 32 px · Pixel Art</p>
+  <h1>&#x1F412; MONKEY SPRITE SHEET</h1>
+  <p class="subtitle">Personagem principal v2 — Jungle Climb · 32 × 32 px · Pixel Art</p>
 
-  <!-- PREVIEW -->
   <div class="section">
     <div class="sec-label">01 — Animação ao vivo</div>
     <div class="preview-row">
@@ -86,10 +83,22 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
         </div>
         <div>
           <div class="lbl">Selecionar animação</div>
-          <div class="chips">
-            <button class="chip on" onclick="setA('idle')">Idle</button>
-            <button class="chip" onclick="setA('jump')">Jump</button>
-            <button class="chip" onclick="setA('climb')">Climb</button>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px;">
+            <div>
+              <div class="group-lbl">Base</div>
+              <div class="chips">
+                <button class="chip on" onclick="setA('idle')">Idle</button>
+                <button class="chip" onclick="setA('jump')">Jump</button>
+                <button class="chip" onclick="setA('climb')">Climb</button>
+              </div>
+            </div>
+            <div>
+              <div class="group-lbl">Movimento lateral</div>
+              <div class="chips">
+                <button class="chip" onclick="setA('runR')">Run Dir &#9654;</button>
+                <button class="chip" onclick="setA('runL')">&#9664; Run Esq</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="speed-row">
@@ -103,7 +112,6 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 
   <hr>
 
-  <!-- SPRITE SHEET -->
   <div class="section">
     <div class="sec-label">02 — Sprite Sheet · todos os frames</div>
     <div class="frames" id="frames"></div>
@@ -111,7 +119,6 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 
   <hr>
 
-  <!-- PALETTE -->
   <div class="section">
     <div class="sec-label">03 — Paleta de cores</div>
     <div class="sw-row" id="swatches"></div>
@@ -119,46 +126,32 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 
   <hr>
 
-  <!-- PROMPT -->
   <div class="section">
     <div class="sec-label">04 — Prompt sugerido</div>
-    <p style="font-size:11px;color:var(--muted);margin-bottom:10px;">Clique em qualquer frame acima para ver o prompt correspondente.</p>
-    <div class="prompt-box" id="promptBox">
-      small cute monkey sprite, pixel art, 32x32, standing idle pose, arms at sides, curled tail, big round eyes, brown fur, lighter belly, dark outline, flat shading, no gradient, transparent background, game sprite, retro game asset, crisp pixels
-    </div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:10px;">Clique em qualquer frame para ver o prompt correspondente.</p>
+    <div class="prompt-box" id="promptBox">small cute monkey sprite, pixel art, 32x32, standing idle pose, arms at sides, curled tail, big round eyes, brown fur, lighter belly, dark outline, flat shading, no gradient, transparent background, game sprite, retro game asset, crisp pixels</div>
   </div>
 
   <hr>
 
-  <!-- GUIDE -->
   <div class="section">
     <div class="sec-label">05 — Notas de implementação</div>
     <div class="guide">
-      <div class="gcard">
-        <h4>ANIMAÇÃO IDLE</h4>
-        <p>2 frames: normal e 1px acima. Dá a sensação de respiração. Velocidade recomendada: 4-6 fps.</p>
-      </div>
-      <div class="gcard">
-        <h4>ANIMAÇÃO JUMP</h4>
-        <p>1 frame fixo. Aplique lógica de arco parabólico no código. O sprite representa o momento de impulso.</p>
-      </div>
-      <div class="gcard">
-        <h4>ANIMAÇÃO CLIMB</h4>
-        <p>2 frames alternando braço superior. Velocidade: 8-10 fps para parecer ágil. Cipó visível no frame.</p>
-      </div>
-      <div class="gcard">
-        <h4>PRÓXIMAS ANIMAÇÕES</h4>
-        <p>Sugestão futura: frame de hit (pisca), frame de death (cai), frame de power-up (brilha).</p>
-      </div>
+      <div class="gcard"><h4>IDLE</h4><p>2 frames: normal + 1px acima. Efeito de respiração. 4-6 fps.</p></div>
+      <div class="gcard"><h4>JUMP</h4><p>1 frame fixo. A física do arco é feita em código. Use durante todo o voo.</p></div>
+      <div class="gcard"><h4>CLIMB</h4><p>2 frames alternando braços no cipó. 8-10 fps para parecer ágil.</p></div>
+      <div class="gcard"><h4>RUN DIR / ESQ</h4><p>2 frames cada: passada A e passada B. Velocidade ideal: 10-12 fps.</p></div>
+      <div class="gcard"><h4>DICA DE FLIP</h4><p>No código use ctx.scale(-1,1) para espelhar. Economiza metade dos sprites.</p></div>
+      <div class="gcard"><h4>FUTURO</h4><p>Próximas animações: hit (pisca), fall/death, power-up (brilha).</p></div>
     </div>
   </div>
 </div>
 
 <script>
 const K={
-  out:'#1a0a00', fur:'#c87850', furH:'#d9966a', furD:'#8b3a1a',
-  bel:'#e8a878', eye:'#f5f0e0', pup:'#1a0a00', nos:'#8b3818',
-  vin:'#4a7820', vinH:'#6aaa40', vinD:'#2a4a10'
+  out:'#1a0a00',fur:'#c87850',furH:'#d9966a',furD:'#8b3a1a',
+  bel:'#e8a878',eye:'#f5f0e0',pup:'#1a0a00',nos:'#8b3818',
+  vin:'#4a7820',vinH:'#6aaa40',vinD:'#2a4a10'
 };
 const PAL=[
   {c:K.out,n:'Outline'},{c:K.fur,n:'Fur Main'},{c:K.furH,n:'Fur Hi'},
@@ -171,17 +164,93 @@ const PROMPTS={
   'Jump':'small cute monkey sprite, pixel art, 32x32, jumping mid-air pose, both arms spread wide to sides, legs bent upward, tail trailing down, excited big eyes, brown fur, lighter belly, dark outline, flat shading, transparent background, game sprite',
   'Climb A':'small cute monkey sprite, pixel art, 32x32, climbing vine pose frame A, left hand gripping vine high above body, right hand gripping vine below, legs wrapped around vine, big round eyes, brown fur, dark outline, flat shading, transparent background',
   'Climb B':'small cute monkey sprite, pixel art, 32x32, climbing vine pose frame B (alternate arms), right hand gripping vine high above, left hand below, legs on vine, big round eyes, brown fur, dark outline, flat shading, transparent background',
+  'Run Dir A':'small cute monkey sprite, pixel art, 32x32, running RIGHT frame A (stride 1), body leaning slightly forward, right leg stretched forward and down, left leg tucked back and up, left arm swinging forward-up, right arm swinging back, tail trailing left, determined expression, brown fur, dark outline, flat shading, transparent background',
+  'Run Dir B':'small cute monkey sprite, pixel art, 32x32, running RIGHT frame B (stride 2), body leaning forward, left leg stretched forward and down, right leg tucked back, right arm swinging forward-up, left arm back, tail trailing left, brown fur, dark outline, flat shading, transparent background',
+  'Run Esq A':'small cute monkey sprite, pixel art, 32x32, running LEFT frame A (stride 1), MIRROR of run-right, body leaning left, left leg forward, right leg back, tail trailing right, determined look facing left, brown fur, dark outline, flat shading, transparent background',
+  'Run Esq B':'small cute monkey sprite, pixel art, 32x32, running LEFT frame B (stride 2), MIRROR of run-right frame B, right leg forward, left leg back, tail trailing right, facing left, brown fur, dark outline, flat shading, transparent background',
 };
 
 function px(ct,x,y,w,h,c){ct.fillStyle=c;ct.fillRect(x|0,y|0,w|0,h|0);}
 function disc(ct,cx,cy,r,c){
   ct.fillStyle=c;
-  for(let y=Math.ceil(cy-r);y<=Math.floor(cy+r);y++)
-    for(let x=Math.ceil(cx-r);x<=Math.floor(cx+r);x++)
-      if((x-cx)**2+(y-cy)**2<=r*r) ct.fillRect(x,y,1,1);
+  for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+    if(dx*dx+dy*dy<=r*r) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+}
+
+function drawRunRight(ct,frame){
+  ct.clearRect(0,0,32,32);
+  const hx=17,hy=11,bx=17,by=21;
+
+  // TAIL trails left
+  [[bx-8,by-1],[bx-9,by-2],[bx-10,by-3],[bx-10,by-5],[bx-9,by-6],[bx-8,by-6]]
+    .forEach(([tx,ty])=>{px(ct,tx,ty,2,1,K.out);px(ct,tx,ty,1,1,K.fur);});
+
+  // BODY
+  disc(ct,bx,by,6,K.out);
+  disc(ct,bx,by,5,K.fur);
+  disc(ct,bx,by+1,3,K.bel);
+
+  if(frame===0){
+    // Right leg: forward-extended down
+    px(ct,bx+2,by+3,1,8,K.out); px(ct,bx+5,by+3,1,8,K.out);
+    px(ct,bx+3,by+3,2,7,K.fur); px(ct,bx+3,by+10,2,1,K.out);
+    // Left leg: back-tucked up
+    px(ct,bx-8,by+2,1,5,K.out); px(ct,bx-5,by+2,1,5,K.out);
+    px(ct,bx-7,by+2,2,4,K.fur); px(ct,bx-7,by+6,2,1,K.out);
+    // Left arm: forward-up (opposite leg)
+    px(ct,bx-9,by-4,1,7,K.out); px(ct,bx-6,by-4,1,7,K.out);
+    px(ct,bx-8,by-4,2,6,K.fur); px(ct,bx-8,by+2,2,1,K.out);
+    // Right arm: back-down
+    px(ct,bx+4,by+1,1,5,K.out); px(ct,bx+7,by+1,1,5,K.out);
+    px(ct,bx+5,by+1,2,4,K.fur); px(ct,bx+5,by+5,2,1,K.out);
+  } else {
+    // Left leg: forward-extended down
+    px(ct,bx-4,by+3,1,8,K.out); px(ct,bx-1,by+3,1,8,K.out);
+    px(ct,bx-3,by+3,2,7,K.fur); px(ct,bx-3,by+10,2,1,K.out);
+    // Right leg: back-tucked up
+    px(ct,bx+2,by+2,1,5,K.out); px(ct,bx+5,by+2,1,5,K.out);
+    px(ct,bx+3,by+2,2,4,K.fur); px(ct,bx+3,by+6,2,1,K.out);
+    // Right arm: forward-up
+    px(ct,bx+1,by-4,1,7,K.out); px(ct,bx+4,by-4,1,7,K.out);
+    px(ct,bx+2,by-4,2,6,K.fur); px(ct,bx+2,by+2,2,1,K.out);
+    // Left arm: back-down
+    px(ct,bx-8,by+1,1,5,K.out); px(ct,bx-5,by+1,1,5,K.out);
+    px(ct,bx-7,by+1,2,4,K.fur); px(ct,bx-7,by+5,2,1,K.out);
+  }
+
+  // EARS
+  disc(ct,hx-7,hy,3,K.out); disc(ct,hx-7,hy,2,K.fur); disc(ct,hx-7,hy,1,K.bel);
+  disc(ct,hx+7,hy,3,K.out); disc(ct,hx+7,hy,2,K.fur); disc(ct,hx+7,hy,1,K.bel);
+  // HEAD (slight lean forward)
+  disc(ct,hx,hy,7,K.out); disc(ct,hx,hy,6,K.fur);
+  // MUZZLE
+  disc(ct,hx,hy+3,3,K.bel);
+  // EYES (looking ahead = slightly to the right)
+  const ex1=hx-3,ex2=hx+5,ey=hy-1;
+  disc(ct,ex1,ey,3,K.out); disc(ct,ex1,ey,2,K.eye); disc(ct,ex1,ey,1,K.pup);
+  px(ct,ex1,ey-2,1,1,K.eye);
+  disc(ct,ex2,ey,3,K.out); disc(ct,ex2,ey,2,K.eye); disc(ct,ex2,ey,1,K.pup);
+  px(ct,ex2,ey-2,1,1,K.eye);
+  // NOSE
+  px(ct,hx,hy+2,2,1,K.nos);
+  // HIGHLIGHT
+  px(ct,hx-1,hy-4,2,1,K.furH);
 }
 
 function draw(ct,pose,frame){
+  if(pose==='runR'||pose==='runL'){
+    const tmp=document.createElement('canvas'); tmp.width=32; tmp.height=32;
+    drawRunRight(tmp.getContext('2d'),frame);
+    ct.clearRect(0,0,32,32);
+    if(pose==='runL'){
+      ct.save(); ct.translate(32,0); ct.scale(-1,1);
+      ct.drawImage(tmp,0,0); ct.restore();
+    } else {
+      ct.drawImage(tmp,0,0);
+    }
+    return;
+  }
+
   ct.clearRect(0,0,32,32);
   let hx=16,hy=11,bx=16,by=22;
   if(pose==='idle'&&frame===1){hy--;by--;}
@@ -189,19 +258,16 @@ function draw(ct,pose,frame){
   const climb=pose==='c1'||pose==='c2';
   if(climb){hx=19;bx=19;}
 
-  // VINE
   if(climb){
     for(let y=0;y<32;y++){
       px(ct,10,y,1,1,y%4===0?K.vinD:K.vin);
-      px(ct,11,y,1,1,K.vin);
-      px(ct,12,y,1,1,K.vin);
+      px(ct,11,y,1,1,K.vin); px(ct,12,y,1,1,K.vin);
       px(ct,13,y,1,1,y%4===2?K.vinH:K.vin);
     }
-    px(ct,7,5,4,2,K.vin);px(ct,8,6,2,1,K.vinH); // leaf
-    px(ct,14,16,4,2,K.vin);px(ct,14,17,2,1,K.vinH);
+    px(ct,7,5,4,2,K.vin); px(ct,8,6,2,1,K.vinH);
+    px(ct,14,16,4,2,K.vin); px(ct,14,17,2,1,K.vinH);
   }
 
-  // TAIL
   if(!climb){
     const tp=pose==='jump'
       ?[[bx+6,by+3],[bx+7,by+5],[bx+8,by+7],[bx+7,by+8]]
@@ -209,98 +275,88 @@ function draw(ct,pose,frame){
     tp.forEach(([tx,ty])=>{px(ct,tx,ty,2,1,K.out);px(ct,tx,ty,1,1,K.fur);});
   }
 
-  // BODY
-  disc(ct,bx,by,6,K.out);
-  disc(ct,bx,by,5,K.fur);
-  disc(ct,bx,by+1,3,K.bel);
+  disc(ct,bx,by,6,K.out); disc(ct,bx,by,5,K.fur); disc(ct,bx,by+1,3,K.bel);
 
-  // LEGS
   if(pose==='idle'){
-    px(ct,bx-5,by+4,1,6,K.out);px(ct,bx-2,by+4,1,6,K.out);
-    px(ct,bx-4,by+4,2,5,K.fur);px(ct,bx-4,by+9,2,1,K.out);
-    px(ct,bx+1,by+4,1,6,K.out);px(ct,bx+4,by+4,1,6,K.out);
-    px(ct,bx+2,by+4,2,5,K.fur);px(ct,bx+2,by+9,2,1,K.out);
+    px(ct,bx-5,by+4,1,6,K.out); px(ct,bx-2,by+4,1,6,K.out);
+    px(ct,bx-4,by+4,2,5,K.fur); px(ct,bx-4,by+9,2,1,K.out);
+    px(ct,bx+1,by+4,1,6,K.out); px(ct,bx+4,by+4,1,6,K.out);
+    px(ct,bx+2,by+4,2,5,K.fur); px(ct,bx+2,by+9,2,1,K.out);
   }else if(pose==='jump'){
-    px(ct,bx-8,by+2,6,4,K.out);px(ct,bx-7,by+2,4,3,K.fur);
-    px(ct,bx+3,by+2,6,4,K.out);px(ct,bx+4,by+2,4,3,K.fur);
+    px(ct,bx-8,by+2,6,4,K.out); px(ct,bx-7,by+2,4,3,K.fur);
+    px(ct,bx+3,by+2,6,4,K.out); px(ct,bx+4,by+2,4,3,K.fur);
   }else{
-    px(ct,9,by+4,5,5,K.out);px(ct,10,by+4,3,4,K.fur);px(ct,10,by+8,3,1,K.out);
-    px(ct,15,by+4,5,5,K.out);px(ct,16,by+4,3,4,K.fur);px(ct,16,by+8,3,1,K.out);
+    px(ct,9,by+4,5,5,K.out); px(ct,10,by+4,3,4,K.fur); px(ct,10,by+8,3,1,K.out);
+    px(ct,15,by+4,5,5,K.out); px(ct,16,by+4,3,4,K.fur); px(ct,16,by+8,3,1,K.out);
   }
 
-  // ARMS
   if(pose==='idle'){
-    px(ct,bx-8,by-2,1,8,K.out);px(ct,bx-5,by-2,1,8,K.out);
-    px(ct,bx-7,by-2,2,7,K.fur);px(ct,bx-7,by+5,2,1,K.out);
-    px(ct,bx+4,by-2,1,8,K.out);px(ct,bx+7,by-2,1,8,K.out);
-    px(ct,bx+5,by-2,2,7,K.fur);px(ct,bx+5,by+5,2,1,K.out);
+    px(ct,bx-8,by-2,1,8,K.out); px(ct,bx-5,by-2,1,8,K.out);
+    px(ct,bx-7,by-2,2,7,K.fur); px(ct,bx-7,by+5,2,1,K.out);
+    px(ct,bx+4,by-2,1,8,K.out); px(ct,bx+7,by-2,1,8,K.out);
+    px(ct,bx+5,by-2,2,7,K.fur); px(ct,bx+5,by+5,2,1,K.out);
   }else if(pose==='jump'){
-    px(ct,bx-11,by-1,5,5,K.out);px(ct,bx-10,by-1,3,4,K.fur);
-    px(ct,bx+6,by-1,5,5,K.out);px(ct,bx+7,by-1,3,4,K.fur);
+    px(ct,bx-11,by-1,5,5,K.out); px(ct,bx-10,by-1,3,4,K.fur);
+    px(ct,bx+6,by-1,5,5,K.out); px(ct,bx+7,by-1,3,4,K.fur);
   }else if(pose==='c1'){
-    px(ct,9,hy-1,9,4,K.out);px(ct,10,hy,7,2,K.fur); // upper
-    px(ct,9,by-1,9,4,K.out);px(ct,10,by,7,2,K.fur);  // lower
+    px(ct,9,hy-1,9,4,K.out); px(ct,10,hy,7,2,K.fur);
+    px(ct,9,by-1,9,4,K.out); px(ct,10,by,7,2,K.fur);
   }else{
-    px(ct,9,hy+3,9,4,K.out);px(ct,10,hy+4,7,2,K.fur);
-    px(ct,9,by-4,9,4,K.out);px(ct,10,by-3,7,2,K.fur);
+    px(ct,9,hy+3,9,4,K.out); px(ct,10,hy+4,7,2,K.fur);
+    px(ct,9,by-4,9,4,K.out); px(ct,10,by-3,7,2,K.fur);
   }
 
-  // EARS
-  disc(ct,hx-7,hy,3,K.out);disc(ct,hx-7,hy,2,K.fur);disc(ct,hx-7,hy,1,K.bel);
-  disc(ct,hx+7,hy,3,K.out);disc(ct,hx+7,hy,2,K.fur);disc(ct,hx+7,hy,1,K.bel);
-
-  // HEAD
-  disc(ct,hx,hy,7,K.out);
-  disc(ct,hx,hy,6,K.fur);
-
-  // MUZZLE
+  disc(ct,hx-7,hy,3,K.out); disc(ct,hx-7,hy,2,K.fur); disc(ct,hx-7,hy,1,K.bel);
+  disc(ct,hx+7,hy,3,K.out); disc(ct,hx+7,hy,2,K.fur); disc(ct,hx+7,hy,1,K.bel);
+  disc(ct,hx,hy,7,K.out); disc(ct,hx,hy,6,K.fur);
   disc(ct,hx,hy+3,3,K.bel);
-
-  // EYES
   const ex1=hx-4,ex2=hx+4,ey=hy-1;
-  disc(ct,ex1,ey,3,K.out);disc(ct,ex1,ey,2,K.eye);disc(ct,ex1,ey,1,K.pup);
+  disc(ct,ex1,ey,3,K.out); disc(ct,ex1,ey,2,K.eye); disc(ct,ex1,ey,1,K.pup);
   px(ct,ex1-1,ey-2,1,1,K.eye);
-  disc(ct,ex2,ey,3,K.out);disc(ct,ex2,ey,2,K.eye);disc(ct,ex2,ey,1,K.pup);
+  disc(ct,ex2,ey,3,K.out); disc(ct,ex2,ey,2,K.eye); disc(ct,ex2,ey,1,K.pup);
   px(ct,ex2-1,ey-2,1,1,K.eye);
-
-  // NOSE
   px(ct,hx-1,hy+2,2,1,K.nos);
-
-  // HIGHLIGHT
   px(ct,hx-2,hy-4,2,1,K.furH);
 }
 
 const ANIMS={
-  idle:[{pose:'idle',fr:0},{pose:'idle',fr:1}],
-  jump:[{pose:'jump',fr:0}],
+  idle: [{pose:'idle',fr:0},{pose:'idle',fr:1}],
+  jump: [{pose:'jump',fr:0}],
   climb:[{pose:'c1',fr:0},{pose:'c2',fr:0}],
+  runR: [{pose:'runR',fr:0},{pose:'runR',fr:1}],
+  runL: [{pose:'runL',fr:0},{pose:'runL',fr:1}],
 };
 let anim='idle',af=0,fps=5,last=0;
+
 const FDEF=[
   {pose:'idle',fr:0,label:'Idle 1'},
   {pose:'idle',fr:1,label:'Idle 2'},
   {pose:'jump',fr:0,label:'Jump'},
-  {pose:'c1',fr:0,label:'Climb A'},
-  {pose:'c2',fr:0,label:'Climb B'},
+  {pose:'c1',  fr:0,label:'Climb A'},
+  {pose:'c2',  fr:0,label:'Climb B'},
+  {pose:'runR',fr:0,label:'Run Dir A'},
+  {pose:'runR',fr:1,label:'Run Dir B'},
+  {pose:'runL',fr:0,label:'Run Esq A'},
+  {pose:'runL',fr:1,label:'Run Esq B'},
 ];
 
+const ANIM_BTN_MAP={'idle':'Idle','jump':'Jump','climb':'Climb','runR':'Run Dir ►','runL':'◄ Run Esq'};
 function setA(name){
-  anim=name;af=0;
+  anim=name; af=0;
   document.querySelectorAll('.chip').forEach(b=>{
-    b.classList.toggle('on',b.textContent.toLowerCase()===name);
+    b.classList.toggle('on', b.textContent.trim()===ANIM_BTN_MAP[name]);
   });
 }
-function setFps(v){fps=+v;document.getElementById('fpsL').textContent=v+' fps';}
+function setFps(v){fps=+v; document.getElementById('fpsL').textContent=v+' fps';}
 
-// Build sprite sheet
 const frow=document.getElementById('frames');
 FDEF.forEach(({pose,fr,label})=>{
   const cell=document.createElement('div');
-  cell.className='fcell';cell.dataset.pose=pose;cell.dataset.fr=fr;
-  const cv=document.createElement('canvas');cv.width=32;cv.height=32;
+  cell.className='fcell'; cell.dataset.pose=pose; cell.dataset.fr=fr;
+  const cv=document.createElement('canvas'); cv.width=32; cv.height=32;
   draw(cv.getContext('2d'),pose,fr);
-  const fl=document.createElement('div');fl.className='fl';fl.textContent=label;
-  cell.appendChild(cv);cell.appendChild(fl);
+  const fl=document.createElement('div'); fl.className='fl'; fl.textContent=label;
+  cell.appendChild(cv); cell.appendChild(fl);
   cell.onclick=()=>{
     draw(document.getElementById('mainCanvas').getContext('2d'),pose,fr);
     document.getElementById('poseL').textContent=label;
@@ -312,23 +368,21 @@ FDEF.forEach(({pose,fr,label})=>{
   frow.appendChild(cell);
 });
 
-// Build palette
 const srow=document.getElementById('swatches');
 PAL.forEach(({c,n})=>{
-  const sw=document.createElement('div');sw.className='sw';
-  const b=document.createElement('div');b.className='swb';b.style.background=c;
-  const ln=document.createElement('div');ln.className='swn';ln.textContent=n;
-  sw.appendChild(b);sw.appendChild(ln);srow.appendChild(sw);
+  const sw=document.createElement('div'); sw.className='sw';
+  const b=document.createElement('div'); b.className='swb'; b.style.background=c;
+  const ln=document.createElement('div'); ln.className='swn'; ln.textContent=n;
+  sw.appendChild(b); sw.appendChild(ln); srow.appendChild(sw);
 });
 
-// Animate
 const mc=document.getElementById('mainCanvas').getContext('2d');
 (function tick(ts){
   requestAnimationFrame(tick);
-  if(ts-last<1000/fps)return;
+  if(ts-last<1000/fps) return;
   last=ts;
   const frames=ANIMS[anim];
-  if(frames.length>1)af=(af+1)%frames.length;
+  if(frames.length>1) af=(af+1)%frames.length;
   const{pose,fr}=frames[af];
   draw(mc,pose,fr);
   const lbl=FDEF.find(f=>f.pose===pose&&f.fr===fr);

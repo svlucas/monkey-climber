@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power-ups — Jungle Climb</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500&display=swap');
+:root {
+  --bg:#0e1f0e;--card:rgba(45,106,45,0.12);--border:rgba(76,175,80,0.22);
+  --green:#4caf50;--neon:#7fff00;--yellow:#ffd600;--cream:#fef9ec;
+  --leaf:#a8d54f;--muted:#6a9a6a;--orange:#ff8c00;--fn:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:24px 20px 60px;}
+.container{max-width:900px;margin:0 auto;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(12px,2.3vw,17px);color:var(--yellow);
+   text-shadow:2px 2px 0 #3a1a00;margin-bottom:4px;line-height:1.6;}
+.subtitle{color:var(--muted);font-size:12px;margin-bottom:30px;}
+.sec-label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--neon);
+           letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+.section{margin-bottom:34px;}
+hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
+
+.preview-wrap{background:#162d16;border-radius:12px;border:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:16px;}
+#sceneCanvas{image-rendering:pixelated;image-rendering:crisp-edges;width:100%;max-width:480px;height:auto;display:block;border-radius:8px;}
+.pills{display:flex;gap:8px;flex-wrap:wrap;}
+.pill{font-size:11px;color:var(--muted);background:rgba(45,106,45,0.15);border:1px solid var(--border);border-radius:100px;padding:4px 12px;display:inline-flex;gap:6px;align-items:center;width:fit-content;}
+.pill strong{color:var(--cream);font-weight:500;}
+
+.pu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:4px;}
+.pu-card{background:rgba(45,106,45,0.06);border:1.5px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;cursor:pointer;transition:all .15s;}
+.pu-card:hover{border-color:var(--green);}
+.pu-card.on{border-color:var(--yellow);background:rgba(255,214,0,0.04);}
+.pu-card-top{display:flex;gap:14px;align-items:center;}
+.pu-canvas-wrap{width:80px;height:80px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.pu-canvas-wrap canvas{image-rendering:pixelated;image-rendering:crisp-edges;}
+.pu-info{flex:1;}
+.pu-name{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:6px;line-height:1.6;}
+.pu-desc{font-size:11px;color:var(--muted);line-height:1.7;}
+.pu-badge{display:inline-flex;gap:4px;align-items:center;font-size:9px;padding:3px 10px;border-radius:100px;margin-top:6px;width:fit-content;}
+.badge-dur{background:rgba(127,255,0,0.08);border:1px solid rgba(127,255,0,0.25);color:var(--neon);}
+.badge-rare{background:rgba(255,140,0,0.08);border:1px solid rgba(255,140,0,0.25);color:var(--orange);}
+.badge-special{background:rgba(100,160,255,0.08);border:1px solid rgba(100,160,255,0.25);color:#90c8ff;}
+
+.detail-wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;}
+.detail-main{display:flex;flex-direction:column;align-items:center;gap:10px;}
+#detailCanvas{image-rendering:pixelated;image-rendering:crisp-edges;background:transparent;border-radius:12px;}
+.detail-side{flex:1;min-width:220px;display:flex;flex-direction:column;gap:12px;}
+
+.float-frames{display:flex;gap:10px;flex-wrap:wrap;}
+.fcell{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(45,106,45,0.06);}
+.fcell canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:transparent;border-radius:4px;}
+.fcell .fl{font-family:'Press Start 2P',monospace;font-size:6px;color:var(--muted);text-align:center;}
+.fcell.on{border-color:var(--yellow);}
+
+.prompt-box{background:rgba(10,26,10,0.7);border:1px solid var(--border);border-left:3px solid var(--neon);border-radius:8px;padding:12px 16px;font-size:11px;color:var(--leaf);line-height:1.8;word-break:break-word;}
+
+.diff-table{width:100%;border-collapse:collapse;font-size:11px;}
+.diff-table th{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--neon);padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);}
+.diff-table td{padding:8px 12px;color:var(--muted);border-bottom:1px solid rgba(76,175,80,0.08);}
+.diff-table td:first-child{color:var(--cream);}
+
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+.gcard{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;}
+.gcard h4{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:8px;line-height:1.7;}
+.gcard p{font-size:11px;color:var(--muted);line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>&#x26A1; POWER-UPS</h1>
+  <p class="subtitle">Itens especiais — 16 × 16 px · Pixel Art · Jungle Climb · v2</p>
+
+  <div class="section">
+    <div class="sec-label">01 — Cena de preview</div>
+    <div class="preview-wrap">
+      <canvas id="sceneCanvas" width="240" height="96"></canvas>
+      <div class="pills">
+        <span class="pill">Tamanho <strong>16 × 16 px</strong></span>
+        <span class="pill">Animação <strong>flutuar (±2px)</strong></span>
+        <span class="pill">Diferencial <strong>símbolo + ícone único</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <div class="sec-label">02 — Power-ups</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:16px;">Clique em um card para ver detalhes e prompt.</p>
+    <div class="pu-grid" id="puGrid"></div>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <div class="sec-label">03 — Detalhe selecionado</div>
+    <div class="detail-wrap">
+      <div class="detail-main">
+        <canvas id="detailCanvas" width="16" height="16" style="width:128px;height:128px;"></canvas>
+        <span style="font-size:9px;color:var(--muted);">128px (display) · original 16px</span>
+      </div>
+      <div class="detail-side">
+        <div id="detailPills" class="pills"><span class="pill">Selecione um power-up</span></div>
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:8px;">Frames de flutuação (4 passos)</div>
+          <div class="float-frames" id="framesRow"></div>
+        </div>
+        <div class="prompt-box" id="promptBox">Clique em um power-up para ver o prompt.</div>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <div class="sec-label">04 — Power-up vs Fruta normal</div>
+    <table class="diff-table">
+      <tr><th>Elemento</th><th>Fruta normal</th><th>Power-up</th></tr>
+      <tr><td>Forma</td><td style="color:#c8e6c9">Fruta reconhecível</td><td style="color:var(--yellow)">Disco / ícone geométrico</td></tr>
+      <tr><td>Cor base</td><td style="color:#c8e6c9">Cor natural da fruta</td><td style="color:var(--yellow)">Dourado, verde neon ou azul</td></tr>
+      <tr><td>Símbolo</td><td style="color:#c8e6c9">Nenhum</td><td style="color:var(--yellow)">x2 / figura saltando / espiral / relógio</td></tr>
+      <tr><td>Animação</td><td style="color:#c8e6c9">Flutua ±1px</td><td style="color:var(--yellow)">Flutua ±2px (mais vivo)</td></tr>
+      <tr><td>Partículas</td><td style="color:#c8e6c9">Nenhuma</td><td style="color:var(--yellow)">Sparkles nas bordas (opcional)</td></tr>
+    </table>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <div class="sec-label">05 — Notas de implementação</div>
+    <div class="guide">
+      <div class="gcard"><h4>FLUTUAÇÃO</h4><p>4 frames: 0 / -1 / -2 / -1 px. Amplitude maior que as frutas (±2 vs ±1) destaca o item sem precisar de rotação.</p></div>
+      <div class="gcard"><h4>TIMER HUD</h4><p>Ícone pequeno na HUD com barra de duração. Pisca nos últimos 3 segundos. Desaparece com fade-out.</p></div>
+      <div class="gcard"><h4>SLOW TIME</h4><p>Ao ativar: aplique Time.scale = 0.4 a tudo exceto o macaco. Efeito visual: bordas da tela ficam levemente azuis.</p></div>
+      <div class="gcard"><h4>CHICOTE</h4><p>Ao usar: linha de cipó do macaco até a plataforma, arco parabólico. O macaco balança como pêndulo por ~1.5s.</p></div>
+      <div class="gcard"><h4>SPAWN</h4><p>1 power-up por vez no cenário. Aparece a cada 8-12 plataformas. Some após 6s sem ser coletado.</p></div>
+      <div class="gcard"><h4>STACK</h4><p>Não permita acumular dois power-ups. Se um estiver ativo, o próximo coletado substitui o atual.</p></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── PIXEL HELPERS ──────────────────────────────────────────────
+function p(ct,x,y,c){if(x<0||y<0||x>15||y>15)return;ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+function disc(ct,cx,cy,r,c){
+  ct.fillStyle=c;
+  for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+    if(dx*dx+dy*dy<=r*r) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+}
+
+// ── POWER-UP DEFINITIONS ───────────────────────────────────────
+const PU=[
+  {
+    id:'x2', name:'Dobro de Frutas', duration:'15 seg', rarity:'Incomum',
+    badgeClass:'badge-dur',
+    desc:'Multiplica por 2 todos os pontos de fruta coletados durante o tempo ativo.',
+    prompt:'double fruit power-up collectible icon, pixel art, 16x16, golden glowing coin shape, large bold "x2" symbol in center, bright golden yellow with warm orange border, star sparkle details on corners, dark outline, flat shading, transparent background, game power-up item, retro game asset, crisp pixels',
+    draw(ct){
+      ct.clearRect(0,0,16,16);
+      disc(ct,8,8,7,'#1a0a00');
+      disc(ct,8,8,6,'#c87800');
+      disc(ct,8,8,5,'#ffd600');
+      disc(ct,8,8,4,'#ffe840');
+      // rim highlight
+      [[8,2],[9,2],[10,3],[11,4],[11,5]].forEach(([x,y])=>p(ct,x,y,'#fff0a0'));
+      // x2 symbol — pixel letters
+      // "x"
+      p(ct,3,6,'#a85000');p(ct,5,6,'#a85000');
+      p(ct,4,7,'#a85000');
+      p(ct,3,8,'#a85000');p(ct,5,8,'#a85000');
+      // "2"
+      p(ct,7,6,'#a85000');p(ct,8,6,'#a85000');p(ct,9,6,'#a85000');
+      p(ct,9,7,'#a85000');
+      p(ct,7,8,'#a85000');p(ct,8,8,'#a85000');p(ct,9,8,'#a85000');
+      p(ct,7,9,'#a85000');
+      p(ct,7,10,'#a85000');p(ct,8,10,'#a85000');p(ct,9,10,'#a85000');
+      // sparkles
+      p(ct,1,1,'#fff0a0');p(ct,14,2,'#fff0a0');
+      p(ct,2,14,'#ffe840');p(ct,13,13,'#fff0a0');
+      p(ct,0,4,'#ffd600');p(ct,15,11,'#ffd600');
+    }
+  },
+  {
+    id:'jump2', name:'Pulo Duplo', duration:'20 seg', rarity:'Incomum',
+    badgeClass:'badge-dur',
+    desc:'Permite ao macaco pular uma segunda vez enquanto ainda está no ar.',
+    prompt:'double jump power-up icon, pixel art, 16x16, bright lime-green circle disc, small pixel monkey silhouette mid-jump in center with arc trail below showing bounce, two upward motion lines above monkey, high contrast dark monkey on bright green disc, dark outline, flat shading, transparent background, game power-up, retro game asset, crisp pixels',
+    draw(ct){
+      ct.clearRect(0,0,16,16);
+      // outer disc
+      disc(ct,8,8,7,'#1a0a00');
+      disc(ct,8,8,6,'#1a5008');
+      disc(ct,8,8,5,'#2a8010');
+      disc(ct,8,8,4,'#50c820');
+      // highlight
+      [[7,4],[8,4],[9,5],[6,5]].forEach(([x,y])=>p(ct,x,y,'#a0ff50'));
+      p(ct,8,3,'#c8ff80');
+
+      // monkey silhouette mid-jump (dark, high contrast)
+      const mk='#0a2a04';
+      // head
+      disc(ct,8,7,2,mk);
+      // body
+      p(ct,7,9,mk);p(ct,8,9,mk);p(ct,9,9,mk);
+      // arms wide
+      p(ct,5,8,mk);p(ct,6,8,mk);          // left arm
+      p(ct,10,8,mk);p(ct,11,8,mk);        // right arm
+      // legs bent up
+      p(ct,6,10,mk);p(ct,7,10,mk);        // left leg
+      p(ct,9,10,mk);p(ct,10,10,mk);       // right leg
+      p(ct,5,11,mk);p(ct,11,11,mk);       // feet
+
+      // arc trail below (jump path)
+      p(ct,8,12,'#1a5008');p(ct,7,13,'#1a5008');p(ct,9,13,'#1a5008');
+      p(ct,6,13,'#0a2a04');p(ct,10,13,'#0a2a04');
+
+      // upward motion lines above
+      p(ct,6,2,'#0a2a04');p(ct,6,1,'#0a2a04');
+      p(ct,10,2,'#0a2a04');p(ct,10,1,'#0a2a04');
+      p(ct,8,1,'#0a2a04');
+
+      // sparkles on rim
+      p(ct,1,4,'#a0ff50');p(ct,14,4,'#a0ff50');
+      p(ct,1,12,'#50c820');p(ct,14,12,'#50c820');
+    }
+  },
+  {
+    id:'vine', name:'Chicote de Cipó', duration:'10 seg', rarity:'Raro',
+    badgeClass:'badge-rare',
+    desc:'O macaco lança um cipó para se balançar lateralmente e alcançar plataformas distantes.',
+    prompt:'vine whip power-up icon, pixel art, 16x16, dark teal circle disc background, bright glowing green vine coil spiral in center with high contrast, vine loop clearly visible against dark background, golden arc arrow at lower right showing swing direction, small bright leaves on vine, dark outline, flat shading, transparent background, game power-up, retro game asset, crisp pixels',
+    draw(ct){
+      ct.clearRect(0,0,16,16);
+      // disc — dark teal for max contrast with bright vine
+      disc(ct,8,8,7,'#1a0a00');
+      disc(ct,8,8,6,'#0a2a20');
+      disc(ct,8,8,5,'#103828');
+      disc(ct,8,8,4,'#1a5038');
+      // highlight
+      p(ct,7,4,'#2a8060');p(ct,8,3,'#2a8060');p(ct,9,4,'#2a8060');
+
+      // vine coil — bright green, high contrast against dark disc
+      const vc='#7fff00', vd='#40c000', vl='#c8ff60';
+      // outer spiral arc (top-right going clockwise)
+      [[8,3],[9,3],[10,4],[11,5],[11,6],[11,7],[10,8]].forEach(([x,y])=>p(ct,x,y,vc));
+      // mid spiral
+      [[9,9],[8,9],[7,9],[6,8],[6,7],[6,6],[7,5],[8,5]].forEach(([x,y])=>p(ct,x,y,vd));
+      // inner spiral
+      [[9,6],[9,7],[8,7],[7,7],[7,6]].forEach(([x,y])=>p(ct,x,y,vl));
+      // outline/shadow on spiral
+      [[8,2],[9,2],[10,3],[11,4],[12,5],[12,6],[12,7],[11,8],[10,9]].forEach(([x,y])=>p(ct,x,y,'#1a0a00'));
+      [[5,6],[5,7],[5,8],[6,9],[7,10],[8,10]].forEach(([x,y])=>p(ct,x,y,'#1a0a00'));
+      // leaves on vine (bright)
+      p(ct,10,3,vl);p(ct,12,6,vc);p(ct,5,9,vc);p(ct,8,2,vl);
+
+      // golden swing arrow (bottom-right)
+      p(ct,11,11,'#ffd600');p(ct,12,11,'#ffd600');p(ct,13,10,'#ffd600');
+      p(ct,13,11,'#ffd600');p(ct,13,12,'#ffd600');p(ct,12,12,'#ffd600');
+      // arrowhead
+      p(ct,12,13,'#ffd600');p(ct,11,12,'#ffd600');
+      // arrow outline
+      p(ct,10,11,'#1a0a00');p(ct,14,10,'#1a0a00');p(ct,14,13,'#1a0a00');p(ct,11,14,'#1a0a00');
+    }
+  },
+  {
+    id:'slow', name:'Slow Time', duration:'8 seg', rarity:'Raro',
+    badgeClass:'badge-special',
+    desc:'Desacelera o tempo ao redor do macaco — plataformas, inimigos e cipós ficam em câmera lenta.',
+    prompt:'slow time power-up icon, pixel art, 16x16, deep blue circle disc, clock face with hands in center, clock hands pointing to slow position, crystal blue glow, small snowflake or hourglass details, freezing time visual effect, high contrast white clock on dark blue disc, dark outline, flat shading, transparent background, game power-up, retro game asset, crisp pixels',
+    draw(ct){
+      ct.clearRect(0,0,16,16);
+      // disc — deep blue
+      disc(ct,8,8,7,'#1a0a00');
+      disc(ct,8,8,6,'#101840');
+      disc(ct,8,8,5,'#1a2870');
+      disc(ct,8,8,4,'#2040a0');
+      // inner lighter blue
+      disc(ct,8,8,3,'#3060c0');
+      // highlight
+      p(ct,7,5,'#80a8ff');p(ct,8,4,'#a0c0ff');p(ct,9,5,'#80a8ff');
+
+      // clock face (white circle outline)
+      [[8,5],[9,5],[10,6],[11,7],[11,8],[11,9],[10,10],[9,11],[8,11],[7,11],[6,10],[5,9],[5,8],[5,7],[6,6],[7,5]].forEach(([x,y])=>p(ct,x,y,'#c0d8ff'));
+      // clock center dot
+      p(ct,8,8,'#ffffff');
+      // clock hands
+      // hour hand (short, pointing ~10 o'clock = slow/dragging)
+      p(ct,7,7,'#ffffff');p(ct,6,6,'#ffffff');
+      // minute hand (long, pointing ~12)
+      p(ct,8,7,'#e0f0ff');p(ct,8,6,'#e0f0ff');p(ct,8,5,'#e0f0ff');
+
+      // slow motion lines (horizontal streaks, blue-ish)
+      p(ct,2,7,'#3060c0');p(ct,3,7,'#4070d0');
+      p(ct,2,9,'#3060c0');p(ct,3,9,'#4070d0');
+      p(ct,13,7,'#3060c0');p(ct,12,7,'#4070d0');
+      p(ct,13,9,'#3060c0');p(ct,12,9,'#4070d0');
+
+      // sparkle corners (ice blue)
+      p(ct,2,2,'#80c8ff');p(ct,13,2,'#80c8ff');
+      p(ct,2,13,'#5090e0');p(ct,13,13,'#80c8ff');
+      p(ct,1,7,'#a0d0ff');p(ct,14,8,'#a0d0ff');
+    }
+  }
+];
+
+// ── SCENE ──────────────────────────────────────────────────────
+let selectedPU=0, lastT=0;
+const floatSeq=[0,-1,-2,-1,0,1,2,1];
+let fsi=[0,2,4,6];
+
+function drawScene(){
+  const sc=document.getElementById('sceneCanvas');
+  const ct=sc.getContext('2d');
+  ct.clearRect(0,0,240,96);
+  ct.fillStyle='#1a3a5c'; ct.fillRect(0,0,240,96);
+  [[15,8],[60,5],[110,12],[170,6],[210,9],[30,20],[140,4]].forEach(([x,y])=>{
+    ct.fillStyle='#c8d8f0'; ct.fillRect(x,y,1,1);
+  });
+  ct.fillStyle='rgba(26,58,92,0.35)'; ct.fillRect(0,60,240,36);
+  [[10,65,3],[75,48,3],[145,55,3],[30,32,2]].forEach(([px,py,len])=>{
+    ct.fillStyle='#5c3e28'; ct.fillRect(px,py,len*16,8);
+    ct.fillStyle='#3a6a18'; ct.fillRect(px,py-2,len*16,3);
+    ct.fillStyle='#1a0a00'; ct.fillRect(px,py-3,len*16,1);
+  });
+  const positions=[{x:20,y:16},{x:90,y:14},{x:155,y:24},{x:36,y:7}];
+  positions.forEach(({x,y},i)=>{
+    if(i>=PU.length)return;
+    const src=document.createElement('canvas'); src.width=16; src.height=16;
+    PU[i].draw(src.getContext('2d'));
+    const fy=floatSeq[fsi[i]%8];
+    ct.imageSmoothingEnabled=false;
+    ct.drawImage(src,x,y+fy,16,16);
+    // glow ring
+    ct.strokeStyle='rgba(255,220,80,0.2)';
+    ct.lineWidth=1;
+    ct.beginPath(); ct.arc(x+8,y+8+fy,11,0,Math.PI*2); ct.stroke();
+  });
+}
+
+// ── BUILD CARDS ────────────────────────────────────────────────
+function buildCards(){
+  const grid=document.getElementById('puGrid');
+  PU.forEach((pu,i)=>{
+    const card=document.createElement('div');
+    card.className='pu-card'+(i===0?' on':''); card.id='card'+i;
+    card.onclick=()=>selectPU(i);
+    const cv=document.createElement('canvas'); cv.width=16; cv.height=16;
+    cv.style.width='80px'; cv.style.height='80px'; cv.style.imageRendering='pixelated';
+    pu.draw(cv.getContext('2d'));
+    card.innerHTML=`<div class="pu-card-top">
+      <div class="pu-canvas-wrap"></div>
+      <div class="pu-info">
+        <div class="pu-name">${pu.name}</div>
+        <div class="pu-desc">${pu.desc}</div>
+        <span class="pu-badge ${pu.badgeClass}">${pu.rarity === 'Raro' ? '★ ' : '⏱ '}${pu.rarity==='Incomum'?pu.duration:pu.rarity}</span>
+      </div>
+    </div>`;
+    card.querySelector('.pu-canvas-wrap').appendChild(cv);
+    grid.appendChild(card);
+  });
+}
+
+// ── SELECTION ──────────────────────────────────────────────────
+function selectPU(idx){
+  selectedPU=idx;
+  PU.forEach((_,i)=>document.getElementById('card'+i).classList.toggle('on',i===idx));
+  const pu=PU[idx];
+  document.getElementById('detailPills').innerHTML=
+    `<span class="pill"><strong>${pu.name}</strong></span>
+     <span class="pill">Duração <strong>${pu.duration}</strong></span>
+     <span class="pill">Raridade <strong>${pu.rarity}</strong></span>`;
+  document.getElementById('promptBox').textContent=pu.prompt;
+  buildFloatFrames(idx);
+  const dc=document.getElementById('detailCanvas');
+  pu.draw(dc.getContext('2d'));
+}
+
+function buildFloatFrames(puIdx){
+  const row=document.getElementById('framesRow');
+  row.innerHTML='';
+  const offsets=[0,-1,-2,-1];
+  const labels=['base','-1px','-2px','-1px'];
+  offsets.forEach((off,i)=>{
+    const cell=document.createElement('div'); cell.className='fcell'+(i===0?' on':''); cell.id='ffcell'+i;
+    const cv=document.createElement('canvas'); cv.width=16; cv.height=16+4;
+    cv.style.width='40px'; cv.style.height='50px';
+    const ct2=cv.getContext('2d'); ct2.clearRect(0,0,16,20);
+    PU[puIdx].draw({
+      canvas:{width:16,height:16},
+      clearRect:(...a)=>ct2.clearRect(...a),
+      fillStyle:'',
+      fillRect:(x,y,w,h)=>{ct2.fillStyle=ct2.fillStyle;ct2.fillRect(x,y+off+2,w,h);}
+    });
+    // simpler: draw then shift
+    const tmp=document.createElement('canvas'); tmp.width=16; tmp.height=16;
+    PU[puIdx].draw(tmp.getContext('2d'));
+    ct2.clearRect(0,0,16,20);
+    ct2.imageSmoothingEnabled=false;
+    ct2.drawImage(tmp,0,2+off,16,16);
+    const fl=document.createElement('div'); fl.className='fl'; fl.textContent=labels[i];
+    cell.appendChild(cv); cell.appendChild(fl);
+    row.appendChild(cell);
+  });
+}
+
+// ── ANIMATION LOOP ─────────────────────────────────────────────
+let step=0;
+(function tick(ts){
+  requestAnimationFrame(tick);
+  if(ts-lastT<140)return;
+  lastT=ts;
+  step++;
+  fsi=fsi.map((v,i)=>(v+1)%8);
+  drawScene();
+  // float detail canvas
+  const off=floatSeq[fsi[selectedPU]%8];
+  const dc=document.getElementById('detailCanvas');
+  const dct=dc.getContext('2d'); dct.clearRect(0,0,16,16);
+  const tmp=document.createElement('canvas'); tmp.width=16; tmp.height=16;
+  PU[selectedPU].draw(tmp.getContext('2d'));
+  dct.imageSmoothingEnabled=false;
+  dct.drawImage(tmp,0,0,16,16);
+  // float frame highlight
+  const fi=Math.floor(step%4);
+  document.querySelectorAll('.fcell').forEach((c,i)=>c.classList.toggle('on',i===fi));
+})(0);
+
+buildCards();
+selectPU(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UI Screens — Monkey Climber</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500&display=swap');
+:root {
+  --bg:#0e1f0e;--border:rgba(76,175,80,0.22);
+  --neon:#7fff00;--yellow:#ffd600;--cream:#fef9ec;--muted:#6a9a6a;
+  --fn:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:20px 16px 60px;}
+.container{max-width:980px;margin:0 auto;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(11px,2vw,16px);color:var(--yellow);
+   text-shadow:2px 2px 0 #3a1a00;margin-bottom:4px;line-height:1.6;}
+.subtitle{color:var(--muted);font-size:12px;margin-bottom:28px;}
+.sec-label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--neon);
+           letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;}
+.tab{font-family:'Press Start 2P',monospace;font-size:7px;padding:7px 12px;border-radius:6px;
+     border:1px solid rgba(76,175,80,0.3);background:rgba(45,106,45,0.08);
+     color:var(--muted);cursor:pointer;transition:all .15s;}
+.tab:hover{border-color:#4caf50;color:#a8d54f;}
+.tab.on{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,0,0.06);}
+
+.viewer-layout{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;}
+
+/* PHONE */
+.phone-frame{width:300px;flex-shrink:0;background:#111;border-radius:24px;
+  border:3px solid #333;box-shadow:0 0 0 1px #111,0 8px 32px rgba(0,0,0,0.5);overflow:hidden;}
+.phone-screen{width:300px;height:533px;overflow:hidden;position:relative;}
+.screen{display:none;width:100%;height:100%;position:absolute;top:0;left:0;}
+.screen.on{display:block;}
+
+.jungle-bg{width:100%;height:100%;
+  background:linear-gradient(180deg,#0d2040 0%,#1a3a5c 35%,#1a3a10 70%,#0e2008 100%);
+  position:relative;overflow:hidden;}
+
+/* WOOD COMPONENTS */
+.wood-panel{background:#5c3e28;border:3px solid #1a0a00;
+  box-shadow:inset 2px 2px 0 #7a5438,inset -2px -2px 0 #3e2a1a,0 4px 12px rgba(0,0,0,0.5);
+  position:relative;}
+.wood-panel::before{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 18px,rgba(0,0,0,0.04) 18px,rgba(0,0,0,0.04) 19px);
+  pointer-events:none;}
+.btn-wood{font-family:'Press Start 2P',monospace;font-size:8px;background:#6a4830;
+  border-top:2px solid #9a7050;border-left:2px solid #9a7050;
+  border-right:2px solid #3e2a1a;border-bottom:3px solid #3e2a1a;
+  color:#fef9ec;padding:9px 0;cursor:pointer;text-transform:uppercase;letter-spacing:.05em;
+  width:100%;display:block;text-align:center;transition:filter .1s;user-select:none;}
+.btn-wood:hover{filter:brightness(1.12);}
+.btn-wood.green{background:#2d6a18;border-top-color:#5a9a30;border-left-color:#5a9a30;
+  border-right-color:#1a3a10;border-bottom-color:#1a3a10;color:#c8ff80;}
+.btn-wood.share{background:#1a3a6a;border-top-color:#4070b0;border-left-color:#4070b0;
+  border-right-color:#0a1a3a;border-bottom-color:#0a1a3a;color:#a0c8ff;}
+.btn-wood.small{font-size:6px;padding:7px 0;}
+.btn-wood.ghost{background:transparent;border-color:#5c3e28;color:#9a7050;}
+.panel-title{font-family:'Press Start 2P',monospace;text-align:center;
+  line-height:1.6;text-shadow:2px 2px 0 #1a0a00;}
+.wood-sep{height:2px;background:#3e2a1a;margin:8px 0;box-shadow:0 1px 0 #7a5438;}
+
+/* DIFF SELECTOR */
+.diff-row{display:flex;gap:4px;margin-bottom:12px;}
+.diff-btn{font-family:'Press Start 2P',monospace;font-size:6px;flex:1;padding:8px 4px;
+  text-align:center;cursor:pointer;border:2px solid #3e2a1a;background:#4a3020;
+  color:#9a7050;text-transform:uppercase;letter-spacing:.04em;transition:all .15s;}
+.diff-btn.on{border-color:#ffd600;color:#ffd600;background:#3a2510;
+  box-shadow:inset 0 -2px 0 #1a0a00;}
+.diff-btn:hover{border-color:#7a5438;color:#c8a878;}
+
+/* LANG PILLS */
+.lang-row{display:flex;gap:6px;margin-bottom:14px;}
+.lang-btn{font-family:'Press Start 2P',monospace;font-size:7px;padding:6px 10px;
+  border:2px solid #3e2a1a;background:#4a3020;color:#9a7050;cursor:pointer;transition:all .15s;}
+.lang-btn.on{border-color:#7fff00;color:#7fff00;background:#1a3010;}
+.lang-btn:hover{border-color:#5a7030;color:#b0d060;}
+
+/* SCORE BOXES */
+.score-dual{display:flex;gap:6px;margin-bottom:8px;}
+.score-box{flex:1;background:#3e2a1a;border:2px solid #1a0a00;padding:8px 6px;text-align:center;}
+.score-label{font-family:'Press Start 2P',monospace;font-size:5px;color:#9a7050;margin-bottom:4px;}
+.score-icon{font-size:12px;display:block;margin-bottom:2px;}
+.score-val{font-family:'Press Start 2P',monospace;font-size:11px;color:var(--yellow);
+  text-shadow:1px 1px 0 #1a0a00;display:block;}
+.score-unit{font-family:'Press Start 2P',monospace;font-size:5px;color:#9a7050;}
+.score-best-row{display:flex;justify-content:space-between;margin-bottom:10px;
+  padding:5px 8px;background:rgba(62,42,26,0.5);border:1px solid #3e2a1a;}
+.score-best-item{text-align:center;}
+.sb-label{font-family:'Press Start 2P',monospace;font-size:5px;color:#9a7050;display:block;margin-bottom:2px;}
+.sb-val{font-family:'Press Start 2P',monospace;font-size:7px;color:#a8d54f;}
+
+/* SHARE BUTTON WRAPPER */
+.share-area{display:flex;gap:6px;}
+.share-area .btn-wood{flex:1;}
+.share-preview{background:#1a2a40;border:2px solid #1a0a00;padding:6px;
+  font-family:'Press Start 2P',monospace;font-size:5px;color:#6090c0;
+  text-align:center;line-height:1.8;margin-bottom:8px;}
+
+/* INTERACTIVE MONKEY AREA */
+.monkey-stage{position:relative;width:100%;height:180px;background:rgba(0,0,0,0.15);
+  overflow:hidden;border-bottom:3px solid #1a0a00;}
+.stage-floor{position:absolute;bottom:0;left:0;right:0;height:16px;
+  background:#5c3e28;border-top:2px solid #3a6a18;}
+.key-hint{position:absolute;bottom:20px;left:0;right:0;text-align:center;
+  font-family:'Press Start 2P',monospace;font-size:6px;color:rgba(168,212,79,0.6);}
+
+/* ACHIEVEMENTS */
+.ach-item{background:rgba(62,42,26,0.6);border:1px solid #3e2a1a;
+  padding:8px;margin-bottom:6px;display:flex;gap:8px;align-items:center;}
+.ach-item.locked{opacity:.5;}
+.ach-icon{width:24px;height:24px;background:#3e2a1a;border:1px solid #1a0a00;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;}
+.ach-info{flex:1;min-width:0;}
+.ach-name{font-family:'Press Start 2P',monospace;font-size:6px;color:#ffd600;margin-bottom:3px;}
+.ach-desc{font-size:9px;color:#9a7050;line-height:1.4;}
+.ach-stars{display:flex;gap:2px;margin-top:3px;}
+.star{width:6px;height:6px;background:#3e2a1a;
+  clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}
+.star.on{background:#ffd600;}
+.ach-prog{height:3px;background:#3e2a1a;margin-top:4px;border:1px solid #1a0a00;}
+.ach-prog-fill{height:100%;background:#4a9028;}
+
+/* CREDITS */
+.cred-section{margin-bottom:10px;}
+.cred-title{font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;
+  margin-bottom:5px;letter-spacing:.08em;}
+.cred-val{font-family:'Press Start 2P',monospace;font-size:7px;color:#fef9ec;line-height:1.8;}
+
+/* RIGHT SIDE */
+.right-side{flex:1;min-width:240px;display:flex;flex-direction:column;gap:20px;}
+.prompt-box{background:rgba(10,26,10,0.7);border:1px solid var(--border);border-left:3px solid var(--neon);
+  border-radius:8px;padding:12px 16px;font-size:11px;color:#a8d54f;line-height:1.8;word-break:break-word;}
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.gcard{background:rgba(45,106,45,0.1);border:1px solid var(--border);border-radius:8px;padding:12px;}
+.gcard h4{font-family:'Press Start 2P',monospace;font-size:6px;color:var(--yellow);margin-bottom:6px;line-height:1.6;}
+.gcard p{font-size:10px;color:var(--muted);line-height:1.6;}
+
+/* INTERACTIVE HINT TAG */
+.int-badge{display:inline-flex;align-items:center;gap:6px;font-family:'Press Start 2P',monospace;
+  font-size:7px;padding:5px 12px;background:rgba(127,255,0,0.08);
+  border:1px solid rgba(127,255,0,0.3);border-radius:100px;color:var(--neon);margin-bottom:12px;}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>&#x1F3AE; UI SCREENS</h1>
+  <p class="subtitle">Telas do jogo — Painel de madeira + bordas orgânicas · Monkey Climber</p>
+
+  <div class="sec-label">Selecionar tela</div>
+  <div class="tabs">
+    <button class="tab on" onclick="showScreen('menu',this)">&#127968; Main Menu</button>
+    <button class="tab" onclick="showScreen('gameover',this)">&#128128; Game Over</button>
+    <button class="tab" onclick="showScreen('pause',this)">&#9646;&#9646; Pause</button>
+    <button class="tab" onclick="showScreen('config',this)">&#9881; Configurações</button>
+    <button class="tab" onclick="showScreen('achievements',this)">&#11088; Conquistas</button>
+    <button class="tab" onclick="showScreen('credits',this)">&#128203; Créditos</button>
+  </div>
+
+  <div class="viewer-layout">
+
+    <!-- PHONE FRAME -->
+    <div class="phone-frame">
+      <div class="phone-screen">
+
+        <!-- ══ MAIN MENU ══ -->
+        <div class="screen on" id="screen-menu">
+          <div class="jungle-bg">
+            <canvas id="bgCanvas" width="300" height="533" style="position:absolute;inset:0;"></canvas>
+            <!-- Logo -->
+            <div style="position:absolute;top:32px;left:0;right:0;text-align:center;">
+              <canvas id="logoCanvas" width="260" height="76" style="width:260px;height:76px;image-rendering:pixelated;display:inline-block;"></canvas>
+            </div>
+            <!-- Interactive monkey stage -->
+            <div style="position:absolute;top:140px;left:0;right:0;">
+              <div class="monkey-stage" id="monkeyStage">
+                <canvas id="monkeyCanvas" width="300" height="180" style="position:absolute;inset:0;image-rendering:pixelated;"></canvas>
+                <div class="stage-floor"></div>
+                <div class="key-hint">&#8592; &#8593; &#8594; para mover</div>
+              </div>
+            </div>
+            <!-- Buttons -->
+            <div style="position:absolute;bottom:28px;left:20px;right:20px;display:flex;flex-direction:column;gap:7px;">
+              <button class="btn-wood green" style="font-size:9px;">&#9654; JOGAR</button>
+              <button class="btn-wood">&#9881; CONFIGURAÇÕES</button>
+              <button class="btn-wood">&#11088; CONQUISTAS</button>
+              <button class="btn-wood small ghost">CRÉDITOS</button>
+              <div style="text-align:center;margin-top:2px;">
+                <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#3a6a18;">v1.0.0</span>
+              </div>
+            </div>
+            <!-- Vine deco -->
+            <canvas id="vineDecoL" width="30" height="533" style="position:absolute;left:0;top:0;image-rendering:pixelated;"></canvas>
+            <canvas id="vineDecoR" width="30" height="533" style="position:absolute;right:0;top:0;image-rendering:pixelated;"></canvas>
+          </div>
+        </div>
+
+        <!-- ══ GAME OVER ══ -->
+        <div class="screen" id="screen-gameover">
+          <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="bgCanvas2" width="300" height="533" style="position:absolute;inset:0;"></canvas>
+            <div style="position:absolute;inset:0;background:rgba(0,0,0,0.62);"></div>
+            <div style="position:relative;z-index:2;width:248px;">
+              <div class="wood-panel" style="padding:16px 14px;">
+                <canvas class="leaf-tl" width="20" height="20" style="position:absolute;top:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-tr" width="20" height="20" style="position:absolute;top:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <div class="panel-title" style="font-size:13px;color:#e04040;margin-bottom:8px;">GAME OVER</div>
+                <canvas id="sadMonkey" width="32" height="32" style="width:44px;height:44px;display:block;margin:0 auto 10px;image-rendering:pixelated;"></canvas>
+                <!-- DUAL SCORE -->
+                <div class="score-dual">
+                  <div class="score-box">
+                    <div class="score-label">ALTURA MÁX.</div>
+                    <span class="score-icon">&#8679;</span>
+                    <span class="score-val">342</span>
+                    <span class="score-unit">metros</span>
+                  </div>
+                  <div class="score-box">
+                    <div class="score-label">FRUTAS</div>
+                    <span class="score-icon">&#127820;</span>
+                    <span class="score-val">1.240</span>
+                    <span class="score-unit">pts</span>
+                  </div>
+                </div>
+                <!-- RECORDS -->
+                <div class="score-best-row">
+                  <div class="score-best-item">
+                    <span class="sb-label">&#127942; RECORDE ALTURA</span>
+                    <span class="sb-val">580m</span>
+                  </div>
+                  <div style="width:1px;background:#5c3e28;"></div>
+                  <div class="score-best-item">
+                    <span class="sb-label">&#127942; RECORDE FRUTAS</span>
+                    <span class="sb-val">2.840 pts</span>
+                  </div>
+                </div>
+                <!-- SHARE PREVIEW -->
+                <div class="share-preview">
+                  &#127823; Monkey Climber<br>
+                  &#8679; Altura: 342m | &#127820; Frutas: 1.240pts<br>
+                  Consegue superar?
+                </div>
+                <!-- BUTTONS -->
+                <div class="share-area" style="margin-bottom:7px;">
+                  <button class="btn-wood share" style="font-size:7px;">&#128279; COMPARTILHAR</button>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn-wood green" style="font-size:7px;">&#8635; JOGAR</button>
+                  <button class="btn-wood small" style="font-size:7px;">&#8592; MENU</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══ PAUSE ══ -->
+        <div class="screen" id="screen-pause">
+          <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="bgCanvas3" width="300" height="533" style="position:absolute;inset:0;"></canvas>
+            <div style="position:absolute;top:0;left:0;right:0;background:rgba(26,10,0,0.85);
+              border-bottom:2px solid #1a0a00;padding:6px 10px;
+              display:flex;justify-content:space-between;align-items:center;z-index:10;">
+              <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);">12.450</span>
+              <div style="display:flex;gap:5px;">
+                <div style="width:14px;height:14px;border-radius:3px;background:#ffd600;"></div>
+                <div style="width:14px;height:14px;border-radius:3px;background:#7fff00;"></div>
+              </div>
+            </div>
+            <div style="position:absolute;inset:0;background:rgba(0,0,0,0.55);"></div>
+            <div style="position:relative;z-index:2;width:200px;margin-top:20px;">
+              <div class="wood-panel" style="padding:18px 14px;">
+                <canvas class="leaf-tl" width="20" height="20" style="position:absolute;top:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-tr" width="20" height="20" style="position:absolute;top:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <div class="panel-title" style="font-size:10px;color:var(--yellow);margin-bottom:14px;">PAUSADO</div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <button class="btn-wood green">&#9654; CONTINUAR</button>
+                  <button class="btn-wood">&#8635; REINICIAR</button>
+                  <button class="btn-wood">&#9881; CONFIGURAÇÕES</button>
+                  <div class="wood-sep"></div>
+                  <button class="btn-wood small ghost">&#8592; MENU</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══ CONFIGURAÇÕES ══ -->
+        <div class="screen" id="screen-config">
+          <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="bgCanvas4" width="300" height="533" style="position:absolute;inset:0;"></canvas>
+            <div style="position:absolute;inset:0;background:rgba(0,0,0,0.45);"></div>
+            <div style="position:relative;z-index:2;width:252px;">
+              <div class="wood-panel" style="padding:18px 16px;">
+                <canvas class="leaf-tl" width="20" height="20" style="position:absolute;top:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-tr" width="20" height="20" style="position:absolute;top:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <div class="panel-title" style="font-size:9px;color:var(--yellow);margin-bottom:14px;">CONFIGURAÇÕES</div>
+                <div class="wood-sep" style="margin-bottom:14px;"></div>
+
+                <!-- DIFFICULTY -->
+                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;margin-bottom:8px;">DIFICULDADE</div>
+                <div class="diff-row">
+                  <div class="diff-btn" onclick="selectDiff(this)">CASUAL</div>
+                  <div class="diff-btn on" onclick="selectDiff(this)">CLÁSSICO</div>
+                  <div class="diff-btn" onclick="selectDiff(this)">HARDCORE</div>
+                </div>
+                <!-- difficulty descriptions -->
+                <div id="diffDesc" style="background:rgba(62,42,26,0.5);border:1px solid #3e2a1a;
+                  padding:8px;margin-bottom:14px;font-family:'Press Start 2P',monospace;
+                  font-size:6px;color:#9a7050;line-height:1.8;min-height:36px;">
+                  Velocidade normal · plataformas largas · cipós frequentes
+                </div>
+
+                <div class="wood-sep" style="margin-bottom:14px;"></div>
+
+                <!-- LANGUAGE -->
+                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;margin-bottom:8px;">IDIOMA</div>
+                <div class="lang-row">
+                  <div class="lang-btn on" onclick="selectLang(this)">PT-BR</div>
+                  <div class="lang-btn" onclick="selectLang(this)">EN</div>
+                  <div class="lang-btn" onclick="selectLang(this)">ES</div>
+                </div>
+
+                <div class="wood-sep" style="margin-bottom:14px;"></div>
+
+                <!-- RESET -->
+                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;margin-bottom:8px;">DADOS</div>
+                <button class="btn-wood small" style="background:#5a1a1a;border-top-color:#904040;border-left-color:#904040;border-right-color:#2a0a0a;border-bottom-color:#2a0a0a;color:#ffb0b0;margin-bottom:14px;">
+                  &#128465; APAGAR PROGRESSO
+                </button>
+
+                <button class="btn-wood small">&#8592; VOLTAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══ CONQUISTAS ══ -->
+        <div class="screen" id="screen-achievements">
+          <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="bgCanvas5" width="300" height="533" style="position:absolute;inset:0;"></canvas>
+            <div style="position:absolute;inset:0;background:rgba(0,0,0,0.45);"></div>
+            <div style="position:relative;z-index:2;width:266px;">
+              <div class="wood-panel" style="padding:16px 14px;max-height:510px;overflow:hidden;display:flex;flex-direction:column;">
+                <canvas class="leaf-tl" width="20" height="20" style="position:absolute;top:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-tr" width="20" height="20" style="position:absolute;top:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <div class="panel-title" style="font-size:9px;color:var(--yellow);margin-bottom:6px;">CONQUISTAS</div>
+                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#5a9a30;text-align:center;margin-bottom:10px;">3 / 6 DESBLOQUEADAS</div>
+                <div style="flex:1;overflow-y:auto;" id="achList"></div>
+                <div class="wood-sep" style="margin:8px 0;"></div>
+                <button class="btn-wood small">&#8592; VOLTAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══ CRÉDITOS ══ -->
+        <div class="screen" id="screen-credits">
+          <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="bgCanvas6" width="300" height="533" style="position:absolute;inset:0;"></canvas>
+            <div style="position:absolute;inset:0;background:rgba(0,0,0,0.45);"></div>
+            <div style="position:relative;z-index:2;width:252px;">
+              <div class="wood-panel" style="padding:18px 16px;">
+                <canvas class="leaf-tl" width="20" height="20" style="position:absolute;top:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-tr" width="20" height="20" style="position:absolute;top:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <div class="panel-title" style="font-size:9px;color:var(--yellow);margin-bottom:12px;">CRÉDITOS</div>
+                <div class="wood-sep" style="margin-bottom:12px;"></div>
+                <div style="text-align:center;margin-bottom:12px;">
+                  <canvas id="credLogo" width="160" height="48" style="width:160px;height:48px;display:block;margin:0 auto 6px;image-rendering:pixelated;"></canvas>
+                  <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;">versão 1.0.0</span>
+                </div>
+                <div class="wood-sep" style="margin-bottom:12px;"></div>
+                <div class="cred-section">
+                  <div class="cred-title">DESENVOLVEDOR</div>
+                  <div class="cred-val">Seu Nome Aqui</div>
+                </div>
+                <div class="cred-section">
+                  <div class="cred-title">FERRAMENTAS</div>
+                  <div class="cred-val" style="font-size:6px;color:#9a7050;line-height:2.2;">
+                    Engine · Phaser / Web<br>
+                    Arte · Aseprite + IA<br>
+                    Som · sfxr / Bfxr
+                  </div>
+                </div>
+                <div class="cred-section">
+                  <div class="cred-title">AGRADECIMENTOS</div>
+                  <div class="cred-val" style="font-size:6px;color:#9a7050;line-height:2.2;">
+                    Família &amp; Amigos<br>
+                    Comunidade itch.io<br>
+                    Claude · Direção de Arte
+                  </div>
+                </div>
+                <div class="wood-sep" style="margin:12px 0 10px;"></div>
+                <div style="text-align:center;margin-bottom:12px;">
+                  <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#3a6a18;">&#169; 2025 · Feito com &#9829;</span>
+                </div>
+                <button class="btn-wood small">&#8592; VOLTAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE -->
+    <div class="right-side">
+      <div>
+        <div class="sec-label" id="rightTitle">Main Menu</div>
+        <div id="intBadge" class="int-badge">&#127918; MACACO INTERATIVO — use as setas do teclado!</div>
+        <div class="prompt-box" id="promptBox">
+          jungle game main menu background, pixel art, 300x533 portrait, lush tropical forest night scene, giant tree silhouettes on sides with hanging vines, moon and stars at top, fireflies glowing, atmospheric night depth, no UI, retro game background, crisp pixels
+        </div>
+      </div>
+      <div>
+        <div class="sec-label">Notas de implementação</div>
+        <div class="guide" id="guideGrid"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <hr>
+
+  <div style="margin-top:4px;">
+    <div class="sec-label">Paleta — painel de madeira</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#3e2a1a" data-n="Wood Dk"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#5c3e28" data-n="Wood Mid"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#7a5438" data-n="Wood Lt"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#9a7050" data-n="Wood Hi"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#1a0a00" data-n="Outline"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#2d6a18" data-n="Leaf Dk"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#4a9028" data-n="Leaf Mid"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#7ab848" data-n="Leaf Lt"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#ffd600" data-n="Yellow"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;" class="sw-item" data-c="#7fff00" data-n="Neon"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── HELPERS ───────────────────────────────────────────────────
+function px(ct,x,y,c){ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+function rect(ct,x,y,w,h,c){ct.fillStyle=c;ct.fillRect(x,y,w,h);}
+function disc(ct,cx,cy,r,c){
+  ct.fillStyle=c;
+  for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+    if(dx*dx+dy*dy<=r*r) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+}
+
+// ── BACKGROUND ────────────────────────────────────────────────
+function drawBg(cv){
+  const ct=cv.getContext('2d'),W=cv.width,H=cv.height;
+  rect(ct,0,0,W,H*0.4,'#0d2040');
+  rect(ct,0,H*0.15,W,H*0.25,'#1a3a5c');
+  rect(ct,0,H*0.55,W,H*0.45,'#0e2008');
+  rect(ct,0,H*0.45,W,H*0.15,'#1a3a10');
+  [[20,12],[50,8],[90,20],[140,6],[200,14],[250,9],[280,18],[35,30],[110,25],[175,18],[230,28],[70,15],[160,10]]
+    .forEach(([x,y])=>{px(ct,x,y,'#c0d0f0');px(ct,x+1,y,'#e0ecff');});
+  disc(ct,240,45,12,'#c0d0f0');disc(ct,234,42,9,'#1a3a5c');
+  [[0,H*0.3,20,H*0.7],[280,H*0.28,20,H*0.72]].forEach(([tx,ty,tw,th])=>rect(ct,tx,ty,tw,th,'#0e1a08'));
+  [[10,H*0.22,40,30],[260,H*0.2,40,30]].forEach(([cx,cy,rw,rh])=>{
+    for(let dy=-rh;dy<=rh;dy++) for(let dx=-rw;dx<=rw;dx++)
+      if((dx/rw)**2+(dy/rh)**2<=1&&cx+dx>=0&&cx+dx<W) rect(ct,cx+dx,cy+dy,1,1,'#0a1806');
+  });
+}
+
+// ── VINE DECO ─────────────────────────────────────────────────
+function drawVineDeco(cv,flip){
+  const ct=cv.getContext('2d'),H=cv.height;
+  ct.clearRect(0,0,cv.width,H);
+  for(let y=0;y<H;y+=2){
+    const x=flip?cv.width-4:3,wave=Math.round(Math.sin(y/18)*2);
+    px(ct,x+wave,y,y%16<8?'#2d6a18':'#1a4010');
+    px(ct,x+wave+1,y,'#3a8020');
+    if(y%24===0){
+      const lx=flip?x+wave-3:x+wave+2;
+      rect(ct,lx,y,4,2,'#4a9028');rect(ct,lx+1,y,2,1,'#7ab848');
+    }
+  }
+}
+
+// ── LOGO ─────────────────────────────────────────────────────
+function drawLogo(cv,scale=1){
+  const ct=cv.getContext('2d');
+  ct.clearRect(0,0,cv.width,cv.height);
+  ct.shadowColor='#1a0a00';ct.shadowBlur=0;
+  ct.shadowOffsetX=3*scale;ct.shadowOffsetY=3*scale;
+  ct.font=`bold ${18*scale}px 'Press Start 2P'`;
+  ct.fillStyle='#ffd600';ct.textAlign='center';
+  ct.fillText('MONKEY',cv.width/2,24*scale);
+  ct.font=`bold ${14*scale}px 'Press Start 2P'`;
+  ct.fillStyle='#7fff00';
+  ct.shadowOffsetX=2*scale;ct.shadowOffsetY=2*scale;
+  ct.fillText('CLIMBER',cv.width/2,46*scale);
+  ct.shadowColor='transparent';
+  [[8,4],[cv.width-12,4],[8,56*scale],[cv.width-12,56*scale]].forEach(([x,y])=>{
+    rect(ct,x,y,4*scale,4*scale,'#ffd600');
+    rect(ct,x+scale,y+scale,2*scale,2*scale,'#fff0a0');
+  });
+}
+
+// ── LEAF CORNER ───────────────────────────────────────────────
+function drawLeafCorner(cv,rot){
+  const ct=cv.getContext('2d');
+  ct.clearRect(0,0,20,20);
+  ct.save();ct.translate(10,10);ct.rotate(rot*Math.PI/2);ct.translate(-10,-10);
+  [[0,0],[1,0],[0,1],[2,0],[0,2],[3,0],[1,1],[0,3],[4,0],[2,1],[1,2],[0,4],
+   [3,1],[2,2],[1,3],[0,5],[4,1],[3,2],[2,3],[1,4],[0,6],[4,2],[3,3],[2,4],[1,5]
+  ].forEach(([x,y])=>px(ct,x,y,x+y<3?'#7ab848':x+y<5?'#4a9028':'#2d6a18'));
+  ct.restore();
+}
+
+// ── MONKEY DRAW ───────────────────────────────────────────────
+const K={out:'#1a0a00',fur:'#c87850',furH:'#d9966a',bel:'#e8a878',eye:'#f5f0e0',pup:'#1a0a00',nos:'#8b3818'};
+
+function drawMonkeyAt(ct,pose,hx,hy,bx,by){
+  // tail
+  const tailPts = pose==='runR'||pose==='runL'
+    ?[[bx-7,by-1],[bx-8,by-2],[bx-9,by-3],[bx-9,by-5],[bx-8,by-6]]
+    :pose==='jump'
+    ?[[bx+6,by+3],[bx+7,by+5],[bx+8,by+7],[bx+7,by+8]]
+    :pose==='sad'
+    ?[[bx+6,by-1],[bx+7,by-2],[bx+7,by-4],[bx+6,by-5]]
+    :[[bx+6,by-1],[bx+7,by-2],[bx+8,by-3],[bx+8,by-5],[bx+7,by-6],[bx+6,by-6]];
+  tailPts.forEach(([tx,ty])=>{ct.fillStyle=K.out;ct.fillRect(tx,ty,2,1);ct.fillStyle=K.fur;ct.fillRect(tx,ty,1,1);});
+
+  // body
+  disc(ct,bx,by,6,K.out);disc(ct,bx,by,5,K.fur);disc(ct,bx,by+1,3,K.bel);
+
+  // legs
+  if(pose==='idle'||pose==='sad'){
+    ct.fillStyle=K.out;ct.fillRect(bx-5,by+4,1,6);ct.fillRect(bx-2,by+4,1,6);
+    ct.fillStyle=K.fur;ct.fillRect(bx-4,by+4,2,5);
+    ct.fillStyle=K.out;ct.fillRect(bx+1,by+4,1,6);ct.fillRect(bx+4,by+4,1,6);
+    ct.fillStyle=K.fur;ct.fillRect(bx+2,by+4,2,5);
+  } else if(pose==='jump'){
+    ct.fillStyle=K.out;ct.fillRect(bx-8,by+2,6,4);ct.fillRect(bx+3,by+2,6,4);
+    ct.fillStyle=K.fur;ct.fillRect(bx-7,by+2,4,3);ct.fillRect(bx+4,by+2,4,3);
+  } else if(pose==='runR'){
+    ct.fillStyle=K.out;ct.fillRect(bx+2,by+3,1,8);ct.fillRect(bx+5,by+3,1,8);
+    ct.fillStyle=K.fur;ct.fillRect(bx+3,by+3,2,7);
+    ct.fillStyle=K.out;ct.fillRect(bx-8,by+2,1,5);ct.fillRect(bx-5,by+2,1,5);
+    ct.fillStyle=K.fur;ct.fillRect(bx-7,by+2,2,4);
+  } else { // runL
+    ct.fillStyle=K.out;ct.fillRect(bx-4,by+3,1,8);ct.fillRect(bx-1,by+3,1,8);
+    ct.fillStyle=K.fur;ct.fillRect(bx-3,by+3,2,7);
+    ct.fillStyle=K.out;ct.fillRect(bx+2,by+2,1,5);ct.fillRect(bx+5,by+2,1,5);
+    ct.fillStyle=K.fur;ct.fillRect(bx+3,by+2,2,4);
+  }
+
+  // arms
+  if(pose==='sad'){
+    ct.fillStyle=K.out;ct.fillRect(bx-8,by+3,1,5);ct.fillStyle=K.fur;ct.fillRect(bx-7,by+3,2,4);
+    ct.fillStyle=K.out;ct.fillRect(bx+5,by+3,1,5);ct.fillStyle=K.fur;ct.fillRect(bx+5,by+3,2,4);
+  } else if(pose==='idle'){
+    ct.fillStyle=K.out;ct.fillRect(bx-8,by-2,1,8);ct.fillRect(bx-5,by-2,1,8);
+    ct.fillStyle=K.fur;ct.fillRect(bx-7,by-2,2,7);
+    ct.fillStyle=K.out;ct.fillRect(bx+4,by-2,1,8);ct.fillRect(bx+7,by-2,1,8);
+    ct.fillStyle=K.fur;ct.fillRect(bx+5,by-2,2,7);
+  } else if(pose==='jump'){
+    ct.fillStyle=K.out;ct.fillRect(bx-11,by-1,5,5);ct.fillRect(bx+6,by-1,5,5);
+    ct.fillStyle=K.fur;ct.fillRect(bx-10,by-1,3,4);ct.fillRect(bx+7,by-1,3,4);
+  } else if(pose==='runR'){
+    ct.fillStyle=K.out;ct.fillRect(bx-9,by-4,1,7);ct.fillRect(bx-6,by-4,1,7);
+    ct.fillStyle=K.fur;ct.fillRect(bx-8,by-4,2,6);
+    ct.fillStyle=K.out;ct.fillRect(bx+4,by+1,1,5);ct.fillRect(bx+7,by+1,1,5);
+    ct.fillStyle=K.fur;ct.fillRect(bx+5,by+1,2,4);
+  } else {
+    ct.fillStyle=K.out;ct.fillRect(bx+1,by-4,1,7);ct.fillRect(bx+4,by-4,1,7);
+    ct.fillStyle=K.fur;ct.fillRect(bx+2,by-4,2,6);
+    ct.fillStyle=K.out;ct.fillRect(bx-8,by+1,1,5);ct.fillRect(bx-5,by+1,1,5);
+    ct.fillStyle=K.fur;ct.fillRect(bx-7,by+1,2,4);
+  }
+
+  // ears, head, muzzle
+  disc(ct,hx-7,hy,3,K.out);disc(ct,hx-7,hy,2,K.fur);disc(ct,hx-7,hy,1,K.bel);
+  disc(ct,hx+7,hy,3,K.out);disc(ct,hx+7,hy,2,K.fur);disc(ct,hx+7,hy,1,K.bel);
+  disc(ct,hx,hy,7,K.out);disc(ct,hx,hy,6,K.fur);
+  disc(ct,hx,hy+3,3,K.bel);
+
+  // eyes
+  const ex1=pose==='runR'?hx-3:pose==='runL'?hx-5:hx-4;
+  const ex2=pose==='runR'?hx+5:pose==='runL'?hx+3:hx+4;
+  const ey=hy-1;
+  disc(ct,ex1,ey,3,K.out);disc(ct,ex1,ey,2,K.eye);
+  disc(ct,ex2,ey,3,K.out);disc(ct,ex2,ey,2,K.eye);
+  if(pose==='sad'){
+    disc(ct,ex1,ey+1,1,K.pup);disc(ct,ex2,ey+1,1,K.pup);
+    px(ct,hx+5,hy-2,'#88ccff');px(ct,hx+5,hy-1,'#aaddff');
+    px(ct,hx-1,hy+4,K.out);px(ct,hx,hy+5,K.out);px(ct,hx+1,hy+4,K.out);
+  } else {
+    disc(ct,ex1,ey,1,K.pup);disc(ct,ex2,ey,1,K.pup);
+    px(ct,ex1-1,ey-2,K.eye);px(ct,ex2-1,ey-2,K.eye);
+  }
+  px(ct,hx-1,hy+2,K.nos);px(ct,hx,hy+2,K.nos);
+  px(ct,hx-2,hy-4,K.furH);px(ct,hx-1,hy-4,K.furH);
+}
+
+// ── INTERACTIVE MONKEY STATE ───────────────────────────────────
+const MK={
+  x:134, y:134, vx:0, vy:0,
+  pose:'idle', facing:'right',
+  onGround:true, breathFrame:0,
+  FLOOR:134, W:300, H:180,
+  SPEED:2, JUMP:-4, GRAV:0.4,
+};
+const keys={};
+document.addEventListener('keydown',e=>{
+  keys[e.key]=true;
+  if((e.key==='ArrowUp'||e.key===' '||e.key==='w')&&MK.onGround){
+    MK.vy=MK.JUMP;MK.onGround=false;
+  }
+  e.preventDefault && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key) && e.preventDefault();
+});
+document.addEventListener('keyup',e=>{keys[e.key]=false;});
+
+// Touch controls for mobile
+const stage=document.getElementById('monkeyStage');
+let touchStartX=null;
+stage.addEventListener('touchstart',e=>{
+  touchStartX=e.touches[0].clientX;
+  const rect=stage.getBoundingClientRect();
+  const ty=e.touches[0].clientY-rect.top;
+  if(ty<stage.clientHeight*0.7&&MK.onGround){MK.vy=MK.JUMP;MK.onGround=false;}
+},{passive:true});
+stage.addEventListener('touchmove',e=>{
+  if(touchStartX===null)return;
+  const dx=e.touches[0].clientX-touchStartX;
+  if(dx>10)keys['ArrowRight']=true;
+  else if(dx<-10)keys['ArrowLeft']=true;
+  else{keys['ArrowRight']=false;keys['ArrowLeft']=false;}
+},{passive:true});
+stage.addEventListener('touchend',()=>{
+  keys['ArrowRight']=false;keys['ArrowLeft']=false;touchStartX=null;
+},{passive:true});
+
+function updateMonkey(){
+  // horizontal
+  if(keys['ArrowRight']||keys['d']||keys['D']){MK.vx=MK.SPEED;MK.facing='right';}
+  else if(keys['ArrowLeft']||keys['a']||keys['A']){MK.vx=-MK.SPEED;MK.facing='left';}
+  else{MK.vx*=0.7;}
+  MK.x=Math.max(16,Math.min(MK.W-16,MK.x+MK.vx));
+  // gravity
+  if(!MK.onGround){MK.vy=Math.min(MK.vy+MK.GRAV,6);}
+  MK.y=Math.min(MK.FLOOR,MK.y+MK.vy);
+  if(MK.y>=MK.FLOOR){MK.y=MK.FLOOR;MK.vy=0;MK.onGround=true;}
+  // pose
+  if(!MK.onGround){MK.pose='jump';}
+  else if(Math.abs(MK.vx)>0.3){MK.pose=MK.facing==='right'?'runR':'runL';}
+  else{MK.pose='idle';}
+  // breathe
+  if(MK.pose==='idle') MK.breathFrame++;
+}
+
+function renderMonkeyStage(){
+  const cv=document.getElementById('monkeyCanvas');
+  if(!cv)return;
+  const ct=cv.getContext('2d');
+  ct.clearRect(0,0,300,180);
+  // bg trees/vines simple
+  ct.fillStyle='rgba(10,26,8,0.3)';ct.fillRect(0,0,300,180);
+  [[20,0,10,180],[270,0,10,180]].forEach(([x,y,w,h])=>{
+    ct.fillStyle='#0a1806';ct.fillRect(x,y,w,h);
+  });
+  // draw monkey
+  const breathOff=(MK.pose==='idle'&&Math.floor(MK.breathFrame/15)%2===0)?-1:0;
+  const scale=2; // 2x pixel scale inside stage
+  ct.save();
+  ct.translate(MK.x,MK.y+breathOff);
+  ct.scale(scale,scale);
+  if(MK.facing==='left'&&(MK.pose==='runR')){
+    ct.scale(-1,1);ct.translate(-32,0);
+  }
+  const tmp=document.createElement('canvas');tmp.width=32;tmp.height=32;
+  drawMonkeyAt(tmp.getContext('2d'),MK.pose,16,11,16,22);
+  ct.imageSmoothingEnabled=false;
+  ct.drawImage(tmp,-16,-22);
+  ct.restore();
+}
+
+// Game loop for interactive monkey
+function gameLoop(){
+  updateMonkey();
+  renderMonkeyStage();
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+
+// ── SAD MONKEY ────────────────────────────────────────────────
+(function(){
+  const cv=document.getElementById('sadMonkey');
+  const ct=cv.getContext('2d');
+  drawMonkeyAt(ct,'sad',16,11,16,22);
+})();
+
+// ── ACHIEVEMENTS ─────────────────────────────────────────────
+const ACHIEVEMENTS=[
+  {icon:'🐒',name:'PRIMEIRO SALTO',desc:'Complete sua primeira partida',stars:3,prog:100,unlocked:true},
+  {icon:'🍌',name:'COLETOR',desc:'Colete 50 frutas numa partida',stars:2,prog:100,unlocked:true},
+  {icon:'🌱',name:'ESCALADOR',desc:'Suba 100m de cipó sem cair',stars:3,prog:100,unlocked:true},
+  {icon:'⚡',name:'PODER!',desc:'Use os 4 power-ups em 1 partida',stars:1,prog:60,unlocked:false},
+  {icon:'🌿',name:'SEM PARAR',desc:'Jogue por 5 minutos seguidos',stars:0,prog:40,unlocked:false},
+  {icon:'🏆',name:'LENDÁRIO',desc:'Alcance 500m de altura',stars:0,prog:25,unlocked:false},
+];
+(function(){
+  const list=document.getElementById('achList');
+  ACHIEVEMENTS.forEach(a=>{
+    const el=document.createElement('div');
+    el.className='ach-item'+(a.unlocked?'':' locked');
+    const stars=Array.from({length:3},(_,i)=>`<div class="star${i<a.stars?' on':''}"></div>`).join('');
+    const prog=a.unlocked?'':`<div class="ach-prog"><div class="ach-prog-fill" style="width:${a.prog}%"></div></div>`;
+    el.innerHTML=`<div class="ach-icon">${a.unlocked?a.icon:'?'}</div>
+      <div class="ach-info"><div class="ach-name">${a.name}</div>
+      <div class="ach-desc">${a.desc}</div>
+      <div class="ach-stars">${stars}</div>${prog}</div>`;
+    list.appendChild(el);
+  });
+})();
+
+// ── DIFFICULTY TOGGLE ─────────────────────────────────────────
+const DIFF_DESC={
+  'CASUAL':'Velocidade normal · plataformas largas · cipós frequentes',
+  'CLÁSSICO':'Velocidade média · plataformas variadas · cipós normais',
+  'HARDCORE':'Velocidade alta · plataformas estreitas · cipós secos frequentes',
+};
+function selectDiff(el){
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('diffDesc').textContent=DIFF_DESC[el.textContent]||'';
+}
+function selectLang(el){
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+}
+
+// ── SCREEN DATA ───────────────────────────────────────────────
+const SCREENS={
+  menu:{
+    title:'Main Menu',interactive:true,
+    prompt:'jungle game main menu background, pixel art, 300x533 portrait, lush tropical forest night scene, giant tree silhouettes on sides with hanging vines, moon and stars at top, fireflies glowing in undergrowth, deep atmospheric night forest, no UI elements, retro game background, crisp pixels',
+    guide:[
+      {t:'MACACO INTERATIVO',p:'Teclas ← → para mover, ↑ ou espaço para pular. No mobile, toque na metade superior para pular e deslize para mover.'},
+      {t:'LOOP DO JOGO',p:'O macaco anda, pula e respeita a gravidade. Mostra ao jogador os controles antes mesmo de apertar "Jogar".'},
+      {t:'LOGO',p:'Press Start 2P com text-shadow de 3px para o efeito 3D. "MONKEY" em amarelo, "CLIMBER" em verde neon.'},
+      {t:'CIPÓS LATERAIS',p:'Sprites de 30×533px nas bordas da tela. Gerados com "seamless vertical vine strip, pixel art".'},
+    ]
+  },
+  gameover:{
+    title:'Game Over',interactive:false,
+    prompt:'game over wood panel UI, pixel art, decorative wooden frame with leaf corner decorations, dark aged wood texture, carved border, vine details on corners, transparent center, retro game UI panel, crisp pixels',
+    guide:[
+      {t:'DUAL SCORE',p:'Altura máxima (em metros) + pontos de frutas separados. O jogador pode competir em ambas as métricas.'},
+      {t:'COMPARTILHAR',p:'Botão azul de share. Texto pré-formatado com as duas pontuações. Use a Web Share API ou clipboard como fallback.'},
+      {t:'RECORDES',p:'Guarde os dois recordes separados em localStorage. Destaque quando o recorde for batido com uma animação de brilho.'},
+      {t:'BOTÃO PRIMÁRIO',p:'"Jogar Novamente" sempre em verde e destacado. É o fluxo mais comum — não coloque obstáculos entre o jogador e o restart.'},
+    ]
+  },
+  pause:{
+    title:'Pause',interactive:false,
+    prompt:'small game pause wood panel UI, pixel art, compact wooden frame 200x280px, leaf corner decorations, dark wood with moss border, retro game pause menu element, crisp pixels',
+    guide:[
+      {t:'TRIGGER',p:'Tecla Esc / P no desktop. Botão de pause na HUD no mobile. O jogo para completamente (Time.scale=0).'},
+      {t:'OVERLAY',p:'55% de opacidade. O jogador consegue ver onde está na fase — útil para planejar o próximo movimento.'},
+      {t:'SEPARADOR',p:'"Menu" separado por um divisor de madeira. É ação destrutiva (perde o progresso da partida atual).'},
+      {t:'ESC RESUME',p:'Pressionar Esc novamente retoma o jogo diretamente sem precisar clicar em "Continuar".'},
+    ]
+  },
+  config:{
+    title:'Configurações',interactive:false,
+    prompt:'game settings wood panel UI, pixel art, wooden frame panel with difficulty selector buttons and language option visible, aged wood texture, brown tones with leaf border, retro game settings screen, crisp pixels',
+    guide:[
+      {t:'DIFICULDADE',p:'3 opções (Casual/Clássico/Hardcore) afetam velocidade das plataformas, frequência de cipós secos e tamanho das plataformas.'},
+      {t:'IDIOMA',p:'PT-BR, EN, ES para o MVP. Salve a escolha em localStorage. Aplique imediatamente sem precisar reiniciar.'},
+      {t:'APAGAR DADOS',p:'Botão vermelho destrutivo. Mostre um popup de confirmação antes de executar. Limpa localStorage completo.'},
+      {t:'PERSISTÊNCIA',p:'Salve as configurações no localStorage. Carregue ao iniciar o jogo. Difficulty e language devem ser lidas antes da tela de menu.'},
+    ]
+  },
+  achievements:{
+    title:'Conquistas',interactive:false,
+    prompt:'achievements list wood panel UI, pixel art, wooden scrollable frame, individual achievement items with icon and star rating, progress bars on locked items, dark wood tones with green accents, retro game achievements screen, crisp pixels',
+    guide:[
+      {t:'ÍCONES',p:'16×16px por conquista. Gere com o mesmo estilo pixel art dos outros assets — frutas, power-ups, animais.'},
+      {t:'PROGRESSO',p:'Barra de progresso mesmo para conquistas travadas. O jogador sabe o que falta para desbloquear.'},
+      {t:'ESTRELAS',p:'1-3 estrelas por conquista dão replay value — o jogador volta para melhorar a nota.'},
+      {t:'NOTIFICAÇÃO',p:'Popup no canto inferior da tela ao desbloquear (não bloqueie a gameplay). Nome + ícone + som de fanfarra.'},
+    ]
+  },
+  credits:{
+    title:'Créditos',interactive:false,
+    prompt:'game credits wood panel UI, pixel art, compact wooden frame with section dividers, aged wood texture, leaf decorations on corners, brown and green tones, clean readable layout, retro game credits screen, crisp pixels',
+    guide:[
+      {t:'CONTEÚDO',p:'Curto e direto: nome do dev, ferramentas, agradecimentos. Jogadores raramente leem tudo.'},
+      {t:'LOGO MENOR',p:'Repita o logo em 2/3 do tamanho original. Reforça a marca mesmo nessa tela secundária.'},
+      {t:'FERRAMENTAS',p:'Listar as ferramentas humaniza o projeto e é útil para a comunidade indie que pode ter interesse em replicar.'},
+      {t:'ACESSO',p:'Botão discreto e menor no menu principal. Não é prioritário — não concorra com "Jogar".'},
+    ]
+  },
+};
+
+function showScreen(id,btn){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  document.getElementById('screen-'+id).classList.add('on');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  const d=SCREENS[id];
+  document.getElementById('rightTitle').textContent=d.title;
+  document.getElementById('promptBox').textContent=d.prompt;
+  const badge=document.getElementById('intBadge');
+  badge.style.display=d.interactive?'inline-flex':'none';
+  const grid=document.getElementById('guideGrid');
+  grid.innerHTML=d.guide.map(({t,p})=>`<div class="gcard"><h4>${t}</h4><p>${p}</p></div>`).join('');
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+['bgCanvas','bgCanvas2','bgCanvas3','bgCanvas4','bgCanvas5','bgCanvas6'].forEach(id=>{
+  const cv=document.getElementById(id);if(cv)drawBg(cv);
+});
+drawLogo(document.getElementById('logoCanvas'),1);
+drawLogo(document.getElementById('credLogo'),0.65);
+drawVineDeco(document.getElementById('vineDecoL'),false);
+drawVineDeco(document.getElementById('vineDecoR'),true);
+
+document.querySelectorAll('.leaf-tl').forEach(c=>drawLeafCorner(c,0));
+document.querySelectorAll('.leaf-tr').forEach(c=>drawLeafCorner(c,1));
+document.querySelectorAll('.leaf-br').forEach(c=>drawLeafCorner(c,2));
+document.querySelectorAll('.leaf-bl').forEach(c=>drawLeafCorner(c,3));
+
+document.querySelectorAll('.sw-item').forEach(el=>{
+  const c=el.dataset.c,n=el.dataset.n;
+  el.innerHTML=`<div style="width:26px;height:26px;border-radius:5px;background:${c};border:1px solid rgba(76,175,80,0.2);"></div>
+                <span style="font-size:8px;color:#6a9a6a;">${n}</span>`;
+});
+
+// Firefly flicker
+setInterval(()=>{
+  ['bgCanvas','bgCanvas2','bgCanvas3','bgCanvas4','bgCanvas5','bgCanvas6'].forEach(id=>{
+    const cv=document.getElementById(id);if(!cv)return;
+    const ct=cv.getContext('2d');
+    [[60,215],[120,190],[200,220],[240,200]].forEach(([fx,fy])=>{
+      const on=Math.random()>0.4;
+      rect(ct,fx,fy,2,2,on?'rgba(160,255,120,0.7)':'#0e1806');
+    });
+  });
+},800);
+
+showScreen('menu');
+</script>
+</body>
+</html>

@@ -21,10 +21,9 @@ h1{font-family:'Press Start 2P',monospace;font-size:clamp(12px,2.3vw,17px);color
            letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
 .section{margin-bottom:34px;}
 hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
-
 .preview-wrap{background:#162d16;border-radius:12px;border:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:16px;}
-#sceneCanvas{image-rendering:pixelated;image-rendering:crisp-edges;width:100%;max-width:480px;height:auto;display:block;border-radius:8px;background:#1a3a5c;}
-
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;}
+#sceneCanvas{width:100%;max-width:480px;height:auto;display:block;border-radius:8px;background:#1a3a5c;}
 .controls{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;}
 .ctrl-group{display:flex;flex-direction:column;gap:6px;}
 .ctrl-lbl{font-size:10px;color:var(--muted);}
@@ -34,31 +33,39 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
       color:var(--muted);cursor:pointer;text-transform:uppercase;letter-spacing:.06em;transition:all .15s;}
 .chip:hover{border-color:var(--green);color:var(--leaf);}
 .chip.on{border-color:var(--neon);color:var(--neon);background:rgba(127,255,0,0.06);}
-
+.chip.warn{border-color:rgba(255,140,0,0.5);color:rgba(255,140,0,0.7);}
+.chip.warn.on{border-color:var(--orange);color:var(--orange);background:rgba(255,140,0,0.06);}
 .pills{display:flex;gap:8px;flex-wrap:wrap;}
 .pill{font-size:11px;color:var(--muted);background:rgba(45,106,45,0.15);border:1px solid var(--border);border-radius:100px;padding:4px 12px;display:inline-flex;gap:6px;align-items:center;width:fit-content;}
 .pill strong{color:var(--cream);font-weight:500;}
-
 .tile-grid{display:flex;gap:14px;flex-wrap:wrap;}
 .tcell{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;border-radius:10px;cursor:pointer;border:1px solid var(--border);background:rgba(45,106,45,0.06);transition:all .15s;}
 .tcell:hover{border-color:var(--green);}
 .tcell.on{border-color:var(--neon);background:rgba(127,255,0,0.04);}
-.tcell canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#1a3a5c;border-radius:5px;}
+.tcell canvas{background:#1a3a5c;border-radius:5px;}
 .tcell .fl{font-family:'Press Start 2P',monospace;font-size:6px;color:var(--muted);text-align:center;line-height:1.6;}
+
+/* BREAK ANIMATION VIEWER */
+.break-wrap{background:#0a1a0a;border:1.5px solid rgba(255,140,0,0.25);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:16px;}
+.break-frames{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;}
+.bframe{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.bframe canvas{background:#1a3a5c;border-radius:6px;}
+.bframe .bfl{font-family:'Press Start 2P',monospace;font-size:6px;text-align:center;line-height:1.7;}
+.bframe.on .bfl{color:var(--orange);}
+.bframe .bfl{color:var(--muted);}
+.bframe.on canvas{outline:2px solid var(--orange);outline-offset:2px;}
+.break-arrow{font-size:18px;color:rgba(255,140,0,0.4);align-self:center;padding-bottom:24px;}
+.break-note{font-size:11px;color:var(--muted);line-height:1.7;padding:10px 14px;background:rgba(255,140,0,0.05);border:1px solid rgba(255,140,0,0.15);border-radius:8px;}
 
 .sw-row{display:flex;gap:10px;flex-wrap:wrap;}
 .sw{display:flex;flex-direction:column;align-items:center;gap:4px;}
 .swb{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);}
 .swn{font-size:8px;color:var(--muted);}
-
 .prompt-box{background:rgba(10,26,10,0.7);border:1px solid var(--border);border-left:3px solid var(--neon);border-radius:8px;padding:12px 16px;font-size:11px;color:var(--leaf);line-height:1.8;word-break:break-word;}
-
 .guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
 .gcard{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;}
 .gcard h4{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:8px;line-height:1.7;}
 .gcard p{font-size:11px;color:var(--muted);line-height:1.7;}
-
-/* assembly diagram */
 .asm-wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:10px;}
 .asm-vine{display:flex;flex-direction:column;align-items:center;gap:2px;}
 .asm-lbl{font-size:9px;color:var(--muted);margin-top:6px;text-align:center;}
@@ -72,8 +79,8 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 <body>
 <div class="container">
 
-  <h1>🌱 VINE TILE SHEET</h1>
-  <p class="subtitle">Cipós de escalada — sistema de tiles · 8 × 16 px · Pixel Art</p>
+  <h1>&#x1F331; VINE TILE SHEET</h1>
+  <p class="subtitle">Cipós de escalada v2 — 8 × 16 px · Pixel Art · Jungle Climb</p>
 
   <!-- SCENE PREVIEW -->
   <div class="section">
@@ -82,7 +89,7 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
       <canvas id="sceneCanvas" width="120" height="144"></canvas>
       <div class="controls">
         <div class="ctrl-group">
-          <span class="ctrl-lbl">Variante de cipó</span>
+          <span class="ctrl-lbl">Variante</span>
           <div class="chips">
             <button class="chip on" onclick="setVariant('normal')">Normal</button>
             <button class="chip" onclick="setVariant('dry')">Seco</button>
@@ -106,42 +113,64 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
       <div class="pills">
         <span class="pill">Tile base <strong>8 × 16 px</strong></span>
         <span class="pill">Sistema <strong>Top · Mid · Bottom</strong></span>
-        <span class="pill">Animação <strong>swing 2 frames</strong></span>
+        <span class="pill">Animação <strong>swing 4 frames</strong></span>
       </div>
     </div>
   </div>
 
   <hr>
 
-  <!-- ASSEMBLY DIAGRAM -->
+  <!-- ASSEMBLY -->
   <div class="section">
     <div class="sec-label">02 — Como montar cipós</div>
     <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">
-      Use o sistema de 3 tiles empilhados verticalmente.
-      O tile <span style="color:var(--orange)">top</span> se prende à plataforma ou teto,
-      o <span style="color:var(--neon)">mid</span> é repetido para o comprimento desejado,
-      e o <span style="color:var(--orange)">bottom</span> é a ponta solta que balança.
+      3 tiles empilhados verticalmente. <span style="color:var(--orange)">Top</span> prende na plataforma,
+      <span style="color:var(--neon)">Mid</span> é repetido para o comprimento desejado,
+      <span style="color:var(--orange)">Bottom</span> é a ponta que balança.
     </p>
     <div class="asm-wrap">
       <div class="asm-vine">
         <span class="asm-tag tag-top">TOP</span>
-        <canvas id="asmTop" width="8" height="16" style="image-rendering:pixelated;width:40px;height:80px;background:#1a3a5c;border-radius:4px;"></canvas>
+        <canvas id="asmTop" width="8" height="16" style="width:40px;height:80px;background:#1a3a5c;border-radius:4px;"></canvas>
         <span class="asm-tag tag-mid" style="margin-top:2px;">MID ×3</span>
-        <canvas id="asmMid" width="8" height="48" style="image-rendering:pixelated;width:40px;height:240px;background:#1a3a5c;border-radius:4px;"></canvas>
+        <canvas id="asmMid" width="8" height="48" style="width:40px;height:240px;background:#1a3a5c;border-radius:4px;"></canvas>
         <span class="asm-tag tag-bot" style="margin-top:2px;">BOTTOM</span>
-        <canvas id="asmBot" width="8" height="16" style="image-rendering:pixelated;width:40px;height:80px;background:#1a3a5c;border-radius:4px;"></canvas>
+        <canvas id="asmBot" width="8" height="16" style="width:40px;height:80px;background:#1a3a5c;border-radius:4px;"></canvas>
         <div class="asm-lbl">cipó completo<br>(5 tiles = 80px)</div>
       </div>
       <div class="asm-arrow">→</div>
       <div style="display:flex;flex-direction:column;gap:6px;max-width:320px;">
         <p style="font-size:11px;color:var(--muted);line-height:1.8;">
-          <strong style="color:var(--leaf)">Top:</strong> tem nó de amarração (loop) para parecer preso.<br>
-          <strong style="color:var(--leaf)">Mid:</strong> tileável verticalmente, padrão de torção se repete a cada 2 tiles.<br>
-          <strong style="color:var(--leaf)">Bottom:</strong> ponta afinada, levemente curvada para o lado — dá sensação de movimento.
+          <strong style="color:var(--leaf)">Top:</strong> nó de amarração para parecer preso na plataforma.<br>
+          <strong style="color:var(--leaf)">Mid:</strong> tileável verticalmente. Use <em>"seamless vertical tile"</em> no prompt.<br>
+          <strong style="color:var(--leaf)">Bottom:</strong> ponta afinada e levemente curvada — dá sensação de movimento.
         </p>
-        <p style="font-size:11px;color:var(--muted);line-height:1.8;">
-          💡 Gere sempre o mid com <em>"seamless vertical tile"</em> no prompt para evitar emendas visíveis.
-        </p>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- BREAK ANIMATION -->
+  <div class="section">
+    <div class="sec-label">03 — Animação de quebra (cipó seco)</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:16px;">
+      Quando o macaco sobe um cipó seco por tempo demais, ele quebra. Sequência de 4 frames de destruição.
+    </p>
+    <div class="break-wrap">
+      <div class="break-frames" id="breakFrames"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <div class="chips">
+          <button class="chip warn on" id="breakBtn" onclick="toggleBreak()">Preview ON</button>
+        </div>
+        <span class="pill">Frame atual <strong id="breakFrameL">1 / 4</strong></span>
+        <span class="pill">Velocidade <strong>6-8 fps</strong></span>
+      </div>
+      <div class="break-note">
+        &#128161; <strong style="color:var(--orange)">Como implementar:</strong>
+        após X segundos no cipó seco, dispare a sequência de 4 frames (não-loop).
+        No frame 3, aplique física de queda no segmento inferior.
+        No frame 4, some o cipó e adicione partículas de poeira.
       </div>
     </div>
   </div>
@@ -150,24 +179,22 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 
   <!-- TILE SHEET -->
   <div class="section">
-    <div class="sec-label">03 — Tiles individuais</div>
-    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Clique em um tile para ver o prompt correspondente.</p>
+    <div class="sec-label">04 — Tiles individuais</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Clique em um tile para ver o prompt.</p>
     <div class="tile-grid" id="tileGrid"></div>
   </div>
 
   <hr>
 
-  <!-- PALETTE -->
   <div class="section">
-    <div class="sec-label">04 — Paleta de cores</div>
+    <div class="sec-label">05 — Paleta de cores</div>
     <div class="sw-row" id="swatches"></div>
   </div>
 
   <hr>
 
-  <!-- PROMPT -->
   <div class="section">
-    <div class="sec-label">05 — Prompt sugerido</div>
+    <div class="sec-label">06 — Prompt sugerido</div>
     <div class="prompt-box" id="promptBox">
       jungle vine TOP tile, pixel art, 8x16, vertical rope-like plant, twisted green and brown, knotted top loop to attach to branch, small leaves on sides, dark outline, flat shading, no gradient, transparent background, seamless bottom edge, retro game asset, crisp pixels
     </div>
@@ -175,143 +202,199 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 
   <hr>
 
-  <!-- GUIDE -->
   <div class="section">
-    <div class="sec-label">06 — Notas de implementação</div>
+    <div class="sec-label">07 — Notas de implementação</div>
     <div class="guide">
-      <div class="gcard">
-        <h4>HITBOX DO CIPÓ</h4>
-        <p>Use apenas as 3-4 colunas centrais (pixels 2-5) como hitbox de escalada. O macaco "abraça" o centro.</p>
-      </div>
-      <div class="gcard">
-        <h4>ANIMAÇÃO SWING</h4>
-        <p>2 frames: cipó reto e cipó inclinado 1px. Velocidade 4-6 fps quando idle. Quando o macaco estiver nele, pare o swing.</p>
-      </div>
-      <div class="gcard">
-        <h4>VARIANTE SECO</h4>
-        <p>Para fases mais avançadas. Use tons marrom-acinzentados e sem folhas — transmite perigo ou cipó fraco.</p>
-      </div>
-      <div class="gcard">
-        <h4>PRÓXIMO PASSO</h4>
-        <p>Com plataformas + cipós prontos, temos o núcleo visual do jogo. Podemos partir para frutas e itens.</p>
-      </div>
+      <div class="gcard"><h4>HITBOX</h4><p>Use as 3-4 colunas centrais (px 2–5) como hitbox. O macaco "abraça" o centro do cipó.</p></div>
+      <div class="gcard"><h4>ANIMAÇÃO SWING</h4><p>4 frames: reto → dir → reto → esq. Velocidade 4-6 fps quando idle, pause quando o macaco estiver nele.</p></div>
+      <div class="gcard"><h4>CIPÓ SECO</h4><p>Coloque cipós secos em fases avançadas. Avise o jogador com uma leve tremida antes de quebrar.</p></div>
+      <div class="gcard"><h4>QUEBRA</h4><p>4 frames de quebra não em loop. Após o frame 4, remova o cipó e gere partículas de poeira marrom.</p></div>
     </div>
   </div>
 
 </div>
 
 <script>
-// ── PALETTE ────────────────────────────────────────────────────
 const C={
   out:'#1a0a00',
-  vd:'#2a4a10', vm:'#3a6a18', vl:'#5a9030', vh:'#7ab848',  // vine green
-  bd:'#4a3010', bm:'#6a4a20', bl:'#8a6a40',               // bark/rope brown
-  ld:'#1a3208', ll:'#4a7820',                              // leaf
-  dryd:'#5a4020', drym:'#7a5a30', dryl:'#9a7a50',         // dry vine
-  sk:'#1a3a5c', sk2:'#2a5a8c',
+  vd:'#2a4a10',vm:'#3a6a18',vl:'#5a9030',vh:'#7ab848',
+  bd:'#4a3010',bm:'#6a4a20',bl:'#8a6a40',
+  dryd:'#5a4020',drym:'#7a5a30',dryl:'#9a7a50',dryh:'#b09060',
+  crk:'#c8a060',
+  sk:'#1a3a5c',
 };
 const PAL=[
   {c:C.vd,n:'Vine Dk'},{c:C.vm,n:'Vine Mid'},{c:C.vl,n:'Vine Lt'},{c:C.vh,n:'Vine Hi'},
   {c:C.bd,n:'Bark Dk'},{c:C.bm,n:'Bark Mid'},{c:C.bl,n:'Bark Lt'},
-  {c:C.ld,n:'Leaf Dk'},{c:C.ll,n:'Leaf Lt'},{c:C.out,n:'Outline'},
+  {c:C.dryd,n:'Dry Dk'},{c:C.drym,n:'Dry Mid'},{c:C.dryl,n:'Dry Lt'},
+  {c:C.out,n:'Outline'},
 ];
-
-// ── PROMPTS ────────────────────────────────────────────────────
 const PROMPTS={
   'Top\n(normal)':'jungle vine TOP tile, pixel art, 8x16, vertical rope-like plant, twisted green and brown, knotted top loop to attach to branch, small leaves on sides, dark outline, flat shading, no gradient, transparent background, seamless bottom edge, retro game asset, crisp pixels',
-  'Mid\n(normal)':'jungle vine MIDDLE TILE, pixel art, 8x16, seamless vertical tile, twisted green rope, subtle twist pattern every 2 tiles, small leaf detail on left side, dark outline, flat shading, no gradient, transparent background, tileable top and bottom edges, retro game asset, crisp pixels',
+  'Mid\n(normal)':'jungle vine MIDDLE TILE, pixel art, 8x16, seamless vertical tile, twisted green rope, subtle twist pattern, small leaf detail on side, dark outline, flat shading, no gradient, transparent background, tileable top and bottom edges, retro game asset, crisp pixels',
   'Bottom\n(normal)':'jungle vine BOTTOM TIP tile, pixel art, 8x16, tapered end, slightly curved, twisted green rope thinning to a point, last small leaf, dark outline, flat shading, no gradient, transparent background, seamless top edge, retro game asset, crisp pixels',
   'Top\n(seco)':'dry dead vine TOP tile, pixel art, 8x16, withered twisted rope, grey-brown tones, no leaves, knotted top loop, cracked texture detail, dark outline, flat shading, no gradient, transparent background, seamless bottom edge, retro game asset, crisp pixels',
   'Mid\n(seco)':'dry dead vine MIDDLE TILE, pixel art, 8x16, seamless vertical, withered rope, brown-grey tones, no leaves, slight crack details, dark outline, flat shading, no gradient, transparent background, tileable, retro game asset, crisp pixels',
   'Bottom\n(seco)':'dry dead vine BOTTOM TIP, pixel art, 8x16, withered rope tip, frayed end, grey-brown tones, no leaves, dark outline, flat shading, no gradient, transparent background, seamless top edge, retro game asset, crisp pixels',
+  'Quebra 1':'dry vine CRACKING frame 1, pixel art, 8x32, visible crack line across middle of rope, hairline fracture with dust particles, grey-brown rope, dark outline, flat shading, no gradient, transparent background, destruction animation frame, retro game asset, crisp pixels',
+  'Quebra 2':'dry vine SNAPPING frame 2, pixel art, 8x32, rope split in half, gap at center, top half straight, bottom half starting to tilt, crack debris flying, grey-brown tones, dark outline, flat shading, transparent background, destruction animation, retro game asset',
+  'Quebra 3':'dry vine FALLING frame 3, pixel art, 8x32, top half still attached, bottom half falling diagonally, frayed broken ends, rope fragments flying, grey-brown tones, dark outline, flat shading, transparent background, destruction animation, retro game asset',
+  'Quebra 4':'dry vine DESTROYED frame 4, pixel art, 8x32, top stub only, broken frayed end pointing down, scattered rope fragments below, dust cloud, grey-brown tones, dark outline, flat shading, transparent background, final destruction frame, retro game asset',
 };
 
-// ── DRAW VINE TILE ─────────────────────────────────────────────
-function px(ct,x,y,c){ct.fillStyle=c;ct.fillRect(x,y,1,1);}
-function col(ct,x,y1,y2,c){ct.fillStyle=c;ct.fillRect(x,y1,1,y2-y1+1);}
+function p(ct,x,y,c){if(x<0||y<0||x>=ct.canvas.width||y>=ct.canvas.height)return;ct.fillStyle=c;ct.fillRect(x,y,1,1);}
 
 function getColors(variant){
-  if(variant==='dry') return {d:C.dryd,m:C.drym,l:C.dryl,h:C.dryl,bd:C.dryd,bl:C.drym,leaf:false};
-  return {d:C.vd,m:C.vm,l:C.vl,h:C.vh,bd:C.bd,bl:C.bm,leaf:true,wide:false};
+  if(variant==='dry') return {d:C.dryd,m:C.drym,l:C.dryl,h:C.dryh,bd:C.dryd,bm:C.drym,leaf:false};
+  return {d:C.vd,m:C.vm,l:C.vl,h:C.vh,bd:C.bd,bm:C.bm,leaf:true};
 }
 
 function drawVine(ct,type,variant,swing=0){
-  // sw: -1=left, 0=straight, 1=right
   ct.clearRect(0,0,8,ct.canvas.height);
   const H=ct.canvas.height;
   const cv=getColors(variant);
-  const cx=swing===0?3:swing<0?2:4; // center column shifts with swing
+  const cx=swing===0?3:swing<0?2:4;
 
   for(let y=0;y<H;y++){
     const twist=(y%8<4);
-    // main rope — 3 pixels wide
     const c1=twist?cv.d:cv.bd;
     const c2=twist?cv.m:cv.bm;
-    const c3=twist?cv.l:cv.l;
-    px(ct,cx-1,y,C.out);
-    px(ct,cx,  y,c2);
-    px(ct,cx+1,y,c1);
-    if(cx-1>0) px(ct,cx-2,y,C.out);
-    if(cx+2<8) px(ct,cx+2,y,C.out);
-    // highlight
-    if(y%4===1) px(ct,cx,y,cv.h);
-    // thick variant — extra pixel
-    if(cv.wide){
-      if(cx-2>=0) px(ct,cx-2,y,c3);
-      if(cx+2<8)  px(ct,cx+2,y,c3);
-    }
+    p(ct,cx-1,y,C.out); p(ct,cx,y,c2); p(ct,cx+1,y,c1);
+    if(cx-2>=0) p(ct,cx-2,y,C.out);
+    if(cx+2<8)  p(ct,cx+2,y,C.out);
+    if(y%4===1) p(ct,cx,y,cv.h);
+    // cracks for dry mid
+    if(variant==='dry'&&y%6===3){p(ct,cx-1,y,C.crk);p(ct,cx+1,y,C.dryd);}
   }
 
-  // LEAF pairs at intervals
   if(cv.leaf){
     const leafY=type==='top'?[6,12]:type==='mid'?[2,8,14]:type==='bot'?[3]:[2,8,14];
     leafY.forEach(y=>{
       if(y<H){
-        // left leaf
-        px(ct,cx-2,y,C.out); px(ct,cx-3,y,cv.l); px(ct,cx-3,y+1,cv.d);
-        // right leaf
-        px(ct,cx+2,y,C.out); px(ct,cx+3,y,cv.l); px(ct,cx+3,y+1,cv.d);
+        p(ct,cx-2,y,C.out); p(ct,cx-3,y,cv.l); p(ct,cx-3,y+1,cv.d);
+        p(ct,cx+2,y,C.out); p(ct,cx+3,y,cv.l); p(ct,cx+3,y+1,cv.d);
       }
     });
   }
 
-  // TOP: knot loop
   if(type==='top'){
-    px(ct,cx-2,0,C.out);px(ct,cx-1,0,cv.d);px(ct,cx,0,cv.m);
-    px(ct,cx+1,0,cv.d);px(ct,cx+2,0,C.out);
-    px(ct,cx-2,1,cv.d);px(ct,cx+2,1,cv.d);
-    px(ct,cx-2,2,C.out);px(ct,cx+2,2,C.out);
+    p(ct,cx-2,0,C.out);p(ct,cx-1,0,cv.d);p(ct,cx,0,cv.m);
+    p(ct,cx+1,0,cv.d);p(ct,cx+2,0,C.out);
+    p(ct,cx-2,1,cv.d);p(ct,cx+2,1,cv.d);
+    p(ct,cx-2,2,C.out);p(ct,cx+2,2,C.out);
   }
 
-  // BOTTOM: taper + curve
   if(type==='bot'){
     const tipY=H-4;
-    // narrow the rope
-    px(ct,cx-1,tipY,C.out);
-    px(ct,cx,  tipY,cv.m);
-    px(ct,cx+1,tipY,C.out);
-    px(ct,cx,tipY+1,cv.d);
-    px(ct,cx-1,tipY+1,C.out);
-    // curved tip (swings)
+    p(ct,cx-1,tipY,C.out); p(ct,cx,tipY,cv.m); p(ct,cx+1,tipY,C.out);
+    p(ct,cx,tipY+1,cv.d); p(ct,cx-1,tipY+1,C.out);
     const tx=cx+(swing>=0?1:-1);
-    if(tx>=0&&tx<8){
-      px(ct,tx,tipY+2,cv.d);
-      px(ct,tx,tipY+3,C.out);
+    if(tx>=0&&tx<8){p(ct,tx,tipY+2,cv.d);p(ct,tx,tipY+3,C.out);}
+    // frayed ends for dry
+    if(variant==='dry'){
+      p(ct,cx-1,tipY+2,C.dryd); p(ct,cx+2,tipY+1,C.dryd);
     }
   }
 }
 
-// ── SCENE ──────────────────────────────────────────────────────
-let variant='normal', vineLen=3, animOn=true, animFrame=0;
-let rafId=null, lastT=0;
+// ── BREAK ANIMATION ────────────────────────────────────────────
+// Each frame draws a 8×80 composite (5-tile tall vine breaking)
+function drawBreakFrame(ct, frame){
+  const W=8, H=80;
+  ct.clearRect(0,0,W,H);
+  ct.fillStyle=C.sk; ct.fillRect(0,0,W,H);
+
+  const dm=C.drym, dd=C.dryd, dl=C.dryl, dh=C.dryh;
+
+  // Helper: draw rope column (y1 to y2)
+  function rope(y1,y2,cx=3){
+    for(let y=y1;y<=y2;y++){
+      const twist=(y%8<4);
+      p(ct,cx-1,y,C.out); p(ct,cx,y,twist?dm:dd); p(ct,cx+1,y,twist?dd:dm);
+      if(cx-2>=0)p(ct,cx-2,y,C.out);
+      if(cx+2<W) p(ct,cx+2,y,C.out);
+      if(y%4===1)p(ct,cx,y,dh);
+      if(y%6===3){p(ct,cx-1,y,C.crk);p(ct,cx+1,y,dd);}
+    }
+  }
+
+  // Top attachment knot
+  function topKnot(){
+    p(ct,1,0,C.out);p(ct,2,0,dd);p(ct,3,0,dm);p(ct,4,0,dd);p(ct,5,0,C.out);
+    p(ct,1,1,dd);p(ct,5,1,dd);p(ct,1,2,C.out);p(ct,5,2,C.out);
+  }
+
+  if(frame===0){
+    // Frame 1: intact vine + crack appearing at y=40
+    topKnot();
+    rope(3,78);
+    // crack line at mid
+    for(let x=0;x<W;x++) p(ct,x,40,C.crk);
+    p(ct,2,39,C.crk); p(ct,5,41,C.crk);
+    // dust particles near crack
+    p(ct,0,38,dh); p(ct,7,39,dh); p(ct,1,41,dl); p(ct,6,38,dl);
+  }
+  else if(frame===1){
+    // Frame 2: split — gap at y=38-42, bottom starting to tilt right
+    topKnot();
+    rope(3,36);
+    // broken top end (frayed)
+    p(ct,2,37,dd); p(ct,4,37,C.out); p(ct,3,37,dl);
+    p(ct,1,36,dh); p(ct,5,36,dh);
+    // gap (empty)
+    // bottom half shifted 1px right, starting tilt
+    rope(43,78,4);
+    // frayed bottom end of top section
+    p(ct,2,38,dh); p(ct,5,38,dh);
+    // debris
+    p(ct,0,40,dl); p(ct,7,40,dl); p(ct,1,39,dh); p(ct,6,41,dh);
+    p(ct,3,42,C.crk); p(ct,5,38,C.crk);
+  }
+  else if(frame===2){
+    // Frame 3: top stub remains, bottom falling diagonally (tilted 2px right)
+    topKnot();
+    rope(3,33);
+    // top stub frayed ends
+    p(ct,1,34,dd); p(ct,3,34,dl); p(ct,5,33,dh);
+    p(ct,0,35,dh); p(ct,6,34,dh);
+    // bottom half falling — shifted 2px right, rotated
+    for(let y=0;y<30;y++){
+      const offset=Math.round(y*0.12);
+      const cx=4+offset;
+      if(cx<W-1){
+        p(ct,cx-1,48+y,C.out); p(ct,cx,48+y,dm); p(ct,cx+1,48+y,dd);
+        if(cx+2<W)p(ct,cx+2,48+y,C.out);
+      }
+    }
+    // fragments flying
+    p(ct,0,37,dl); p(ct,7,36,dh); p(ct,2,43,C.crk);
+    p(ct,6,45,dl); p(ct,1,47,dh);
+  }
+  else {
+    // Frame 4: only top stub + scattered pieces + dust cloud
+    topKnot();
+    rope(3,24);
+    // stub frayed end
+    p(ct,1,25,dd); p(ct,3,25,dl); p(ct,5,24,dh);
+    p(ct,0,26,dh); p(ct,2,26,C.crk); p(ct,4,26,dh);
+    // scattered fragments (broken rope pieces)
+    [[1,35,3],[5,38,2],[0,44,2],[6,42,2],[2,50,3],[5,52,2],[3,58,2],[6,60,1],[1,65,2],[4,68,1]].forEach(([x,y,w])=>{
+      for(let i=0;i<w;i++) p(ct,x+i,y,i===0?C.out:dl);
+    });
+    // dust cloud (muted pixels)
+    [[2,28],[4,30],[1,32],[6,33],[3,36],[7,34],[0,38],[5,40]].forEach(([x,y])=>p(ct,x,y,dh));
+  }
+}
+
+// ── STATE ──────────────────────────────────────────────────────
+let variant='normal', vineLen=3, animOn=true, animFrame=0, lastT=0;
+let breakOn=true, breakFrame=0, lastBreak=0;
 
 function setVariant(v){
   variant=v;
-    document.querySelectorAll('.chip').forEach(b=>{
+  document.querySelectorAll('.chip').forEach(b=>{
     if(['Normal','Seco'].includes(b.textContent))
-      b.classList.toggle('on',
-        (v==='normal'&&b.textContent==='Normal')||
-        (v==='dry'&&b.textContent==='Seco'));
+      b.classList.toggle('on',(v==='normal'&&b.textContent==='Normal')||(v==='dry'&&b.textContent==='Seco'));
   });
   redrawTiles(); buildAsm();
 }
@@ -330,49 +413,39 @@ function toggleAnim(){
   document.getElementById('animBtn').textContent='Swing '+(animOn?'ON':'OFF');
   document.getElementById('animBtn').classList.toggle('on',animOn);
 }
+function toggleBreak(){
+  breakOn=!breakOn;
+  document.getElementById('breakBtn').textContent='Preview '+(breakOn?'ON':'OFF');
+  document.getElementById('breakBtn').classList.toggle('on',breakOn);
+  if(!breakOn) renderBreakFrames(0);
+}
 
 function drawScene(sw){
   const sc=document.getElementById('sceneCanvas');
   const ct=sc.getContext('2d');
   ct.clearRect(0,0,120,144);
-
-  // sky
   ct.fillStyle=C.sk; ct.fillRect(0,0,120,144);
-  [[10,8],[45,5],[80,11],[115,6],[28,20],[95,4]].forEach(([x,y])=>{
-    ct.fillStyle='#c8d8f0';ct.fillRect(x,y,1,1);
-  });
-  // canopy fog
-  ct.fillStyle='rgba(26,58,92,0.4)';ct.fillRect(0,100,120,44);
-
-  // branch at top
-  ct.fillStyle='#5c3e28';ct.fillRect(0,16,120,6);
-  ct.fillStyle='#3a6a18';ct.fillRect(0,14,120,3);
-  ct.fillStyle=C.out;ct.fillRect(0,13,120,1);
-
-  // ground platform
-  ct.fillStyle='#5c3e28';ct.fillRect(0,130,120,14);
-  ct.fillStyle='#3a6a18';ct.fillRect(0,128,120,3);
-  ct.fillStyle=C.out;ct.fillRect(0,127,120,1);
-
-  // Draw 3 vines at different x positions
+  [[10,8],[45,5],[80,11],[115,6],[28,20],[95,4]].forEach(([x,y])=>{ct.fillStyle='#c8d8f0';ct.fillRect(x,y,1,1);});
+  ct.fillStyle='rgba(26,58,92,0.4)'; ct.fillRect(0,100,120,44);
+  ct.fillStyle='#5c3e28'; ct.fillRect(0,16,120,6);
+  ct.fillStyle='#3a6a18'; ct.fillRect(0,14,120,3);
+  ct.fillStyle=C.out; ct.fillRect(0,13,120,1);
+  ct.fillStyle='#5c3e28'; ct.fillRect(0,130,120,14);
+  ct.fillStyle='#3a6a18'; ct.fillRect(0,128,120,3);
+  ct.fillStyle=C.out; ct.fillRect(0,127,120,1);
   const positions=[20,55,90];
   const lens=[vineLen,Math.max(2,vineLen-1),Math.min(7,vineLen+1)];
-
   positions.forEach((vx,i)=>{
     const vl=lens[i];
-    const totalH=vl*16;
     const y0=22;
-    // top tile
     const topC=document.createElement('canvas');topC.width=8;topC.height=16;
     drawVine(topC.getContext('2d'),'top',variant,sw);
     ct.drawImage(topC,vx,y0);
-    // mid tiles
     for(let m=1;m<vl-1;m++){
       const midC=document.createElement('canvas');midC.width=8;midC.height=16;
       drawVine(midC.getContext('2d'),'mid',variant,sw*(m%2===0?1:-1));
       ct.drawImage(midC,vx,y0+m*16);
     }
-    // bot tile
     if(vl>1){
       const botC=document.createElement('canvas');botC.width=8;botC.height=16;
       drawVine(botC.getContext('2d'),'bot',variant,sw);
@@ -381,23 +454,47 @@ function drawScene(sw){
   });
 }
 
-// animation loop
-(function tick(ts){
-  rafId=requestAnimationFrame(tick);
-  if(ts-lastT<200)return;
-  lastT=ts;
-  if(animOn)animFrame=(animFrame+1)%4;
-  const swings=[0,1,0,-1];
-  drawScene(swings[animFrame]);
-})(0);
+function renderBreakFrames(currentFrame){
+  document.querySelectorAll('.bframe').forEach((el,i)=>{
+    el.classList.toggle('on', i===currentFrame);
+  });
+  document.getElementById('breakFrameL').textContent=(currentFrame+1)+' / 4';
+}
 
-// ── ASSEMBLY DIAGRAM ──────────────────────────────────────────
+function buildBreakSection(){
+  const container=document.getElementById('breakFrames');
+  const labels=['Crack','Break','Fall','Dust'];
+  const descriptions=['Rachadura\naparece','Cipó\nse rompe','Metade\ncaindo','Destroços\ne poeira'];
+  for(let f=0;f<4;f++){
+    if(f>0){
+      const arr=document.createElement('div');
+      arr.className='break-arrow';arr.textContent='→';
+      container.appendChild(arr);
+    }
+    const cell=document.createElement('div');
+    cell.className='bframe'+(f===0?' on':'');
+    const cv=document.createElement('canvas');cv.width=8;cv.height=80;
+    cv.style.width='48px';cv.style.height='240px';
+    drawBreakFrame(cv.getContext('2d'),f);
+    const fl=document.createElement('div');fl.className='bfl';
+    fl.innerHTML=`<span style="color:var(--orange)">${labels[f]}</span><br>${descriptions[f]}`;
+    // prompt button
+    const pb=document.createElement('div');
+    pb.style.cssText='font-size:9px;color:var(--muted);margin-top:4px;cursor:pointer;';
+    pb.textContent='ver prompt';
+    pb.onclick=()=>{
+      document.getElementById('promptBox').textContent=PROMPTS[`Quebra ${f+1}`]||'';
+    };
+    cell.appendChild(cv);cell.appendChild(fl);cell.appendChild(pb);
+    container.appendChild(cell);
+  }
+}
+
 function buildAsm(){
   const topC=document.getElementById('asmTop');
   drawVine(topC.getContext('2d'),'top',variant,0);
   const midC=document.getElementById('asmMid');
-  const mct=midC.getContext('2d');
-  mct.clearRect(0,0,8,48);
+  const mct=midC.getContext('2d'); mct.clearRect(0,0,8,48);
   for(let i=0;i<3;i++){
     const tmp=document.createElement('canvas');tmp.width=8;tmp.height=16;
     drawVine(tmp.getContext('2d'),'mid',variant,0);
@@ -407,15 +504,13 @@ function buildAsm(){
   drawVine(botC.getContext('2d'),'bot',variant,0);
 }
 
-// ── TILE SHEET ─────────────────────────────────────────────────
 const TILE_DEFS=[
-  {type:'top',variant:'normal',label:'Top\n(normal)',w:8,h:16},
-  {type:'mid',variant:'normal',label:'Mid\n(normal)',w:8,h:16},
-  {type:'bot',variant:'normal',label:'Bottom\n(normal)',w:8,h:16},
-
-  {type:'top',variant:'dry',   label:'Top\n(seco)',  w:8,h:16},
-  {type:'mid',variant:'dry',   label:'Mid\n(seco)',  w:8,h:16},
-  {type:'bot',variant:'dry',   label:'Bottom\n(seco)',w:8,h:16},
+  {type:'top',variant:'normal',label:'Top\n(normal)'},
+  {type:'mid',variant:'normal',label:'Mid\n(normal)'},
+  {type:'bot',variant:'normal',label:'Bottom\n(normal)'},
+  {type:'top',variant:'dry',   label:'Top\n(seco)'},
+  {type:'mid',variant:'dry',   label:'Mid\n(seco)'},
+  {type:'bot',variant:'dry',   label:'Bottom\n(seco)'},
 ];
 
 function redrawTiles(){
@@ -437,18 +532,34 @@ function redrawTiles(){
   });
 }
 
-// ── PALETTE ────────────────────────────────────────────────────
+const srow=document.getElementById('swatches');
 PAL.forEach(({c,n})=>{
-  const srow=document.getElementById('swatches');
   const sw=document.createElement('div');sw.className='sw';
   const b=document.createElement('div');b.className='swb';b.style.background=c;
   const ln=document.createElement('div');ln.className='swn';ln.textContent=n;
   sw.appendChild(b);sw.appendChild(ln);srow.appendChild(sw);
 });
 
-// init
+const floatSeq=[0,1,0,-1];
+let fsi=0;
+(function tick(ts){
+  requestAnimationFrame(tick);
+  if(ts-lastT<200)return;
+  lastT=ts;
+  if(animOn){fsi=(fsi+1)%4; drawScene(floatSeq[fsi]);}
+  else drawScene(0);
+  // break animation
+  if(ts-lastBreak<160)return;
+  lastBreak=ts;
+  if(breakOn){
+    breakFrame=(breakFrame+1)%4;
+    renderBreakFrames(breakFrame);
+  }
+})(0);
+
 buildAsm();
 redrawTiles();
+buildBreakSection();
 document.getElementById('animBtn').classList.add('on');
 </script>
 </body>
