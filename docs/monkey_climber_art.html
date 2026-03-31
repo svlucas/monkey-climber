@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monkey Climber — Cover Art</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#04060a;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 12px;}
+.wrap{display:flex;flex-direction:column;align-items:center;gap:14px;}
+#art{image-rendering:pixelated;image-rendering:crisp-edges;width:min(640px,100vw - 24px);height:auto;}
+.controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}
+.btn{font-family:'Press Start 2P',monospace;font-size:7px;padding:7px 13px;border:1px solid rgba(127,255,0,0.22);background:rgba(30,70,20,0.1);color:rgba(127,255,0,0.55);cursor:pointer;transition:all .14s;}
+.btn:hover{border-color:#7fff00;color:#7fff00;}
+.btn.on{border-color:#ffd600;color:#ffd600;background:rgba(255,214,0,0.05);}
+.note{font-family:'Press Start 2P',monospace;font-size:6px;color:rgba(100,140,100,0.4);letter-spacing:.06em;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="art" width="192" height="256"></canvas>
+  <div class="controls">
+    <button class="btn on" onclick="go('sunrise',this)">&#127752; Nascer do sol</button>
+    <button class="btn"    onclick="go('day',this)">&#9728; Dia</button>
+    <button class="btn"    onclick="go('dusk',this)">&#127748; Entardecer</button>
+  </div>
+  <div class="note">Monkey Climber · Cover Art · 192 × 256 px</div>
+</div>
+<script>
+const cv=document.getElementById('art');
+const ct=cv.getContext('2d');
+ct.imageSmoothingEnabled=false;
+const W=192,H=256;
+
+const TIMES={
+  sunrise:{
+    sky:['#04091a','#0c1438','#1c2258','#30265e','#563858','#8c4244','#be5528','#dd7414','#eea01c','#f8c438'],
+    glow:'rgba(255,210,80,', sun:'#fff8d0', moon:true,
+    c1:'#162e08',c2:'#1e3e0c',c3:'#0e2006',
+  },
+  day:{
+    sky:['#183880','#2050a0','#3068b8','#4484cc','#5898d4','#6eaadc','#84bce4','#9acaec','#b0d8f4','#c8e8fc'],
+    glow:'rgba(200,230,255,', sun:'#fffff8', moon:false,
+    c1:'#1e4a0c',c2:'#28600e',c3:'#102206',
+  },
+  dusk:{
+    sky:['#06060e','#120824','#260630','#44063a','#761430','#a83020','#ce5018','#e07818','#ee9e20','#f8c040'],
+    glow:'rgba(255,150,60,', sun:'#ffee88', moon:false,
+    c1:'#14180a',c2:'#1c2008',c3:'#080c04',
+  },
+};
+
+function p(x,y,c){const xi=x|0,yi=y|0;if(xi<0||yi<0||xi>=W||yi>=H)return;ct.fillStyle=c;ct.fillRect(xi,yi,1,1);}
+function disc(cx,cy,rd,c){
+  ct.fillStyle=c;
+  for(let dy=-rd;dy<=rd;dy++) for(let dx=-rd;dx<=rd;dx++)
+    if(dx*dx+dy*dy<=rd*rd){const nx=cx+dx|0,ny=cy+dy|0;if(nx>=0&&ny>=0&&nx<W&&ny<H)ct.fillRect(nx,ny,1,1);}
+}
+
+/* ── MONKEY SPRITE — exact idle code from monkey_sprite.html ── */
+const K={
+  out:'#1a0a00',fur:'#c87850',furH:'#d9966a',furD:'#8b3a1a',
+  bel:'#e8a878',eye:'#f5f0e0',pup:'#1a0a00',nos:'#8b3818',
+};
+function spPx(sct,x,y,w,h,c){sct.fillStyle=c;sct.fillRect(x|0,y|0,w|0,h|0);}
+function spDisc(sct,cx,cy,rd,c){
+  sct.fillStyle=c;
+  for(let dy=-rd;dy<=rd;dy++) for(let dx=-rd;dx<=rd;dx++)
+    if(dx*dx+dy*dy<=rd*rd) sct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+}
+function drawIdleMonkey(sct){
+  sct.clearRect(0,0,32,32);
+  const hx=16,hy=11,bx=16,by=22;
+
+  // TAIL
+  [[bx+6,by-1],[bx+7,by-2],[bx+8,by-3],[bx+8,by-5],[bx+7,by-6],[bx+6,by-6],[bx+6,by-5]]
+    .forEach(([tx,ty])=>{spPx(sct,tx,ty,2,1,K.out);spPx(sct,tx,ty,1,1,K.fur);});
+
+  // BODY
+  spDisc(sct,bx,by,6,K.out);
+  spDisc(sct,bx,by,5,K.fur);
+  spDisc(sct,bx,by+1,3,K.bel);
+
+  // LEGS
+  spPx(sct,bx-5,by+4,1,6,K.out); spPx(sct,bx-2,by+4,1,6,K.out);
+  spPx(sct,bx-4,by+4,2,5,K.fur); spPx(sct,bx-4,by+9,2,1,K.out);
+  spPx(sct,bx+1,by+4,1,6,K.out); spPx(sct,bx+4,by+4,1,6,K.out);
+  spPx(sct,bx+2,by+4,2,5,K.fur); spPx(sct,bx+2,by+9,2,1,K.out);
+
+  // ARMS
+  spPx(sct,bx-8,by-2,1,8,K.out); spPx(sct,bx-5,by-2,1,8,K.out);
+  spPx(sct,bx-7,by-2,2,7,K.fur); spPx(sct,bx-7,by+5,2,1,K.out);
+  spPx(sct,bx+4,by-2,1,8,K.out); spPx(sct,bx+7,by-2,1,8,K.out);
+  spPx(sct,bx+5,by-2,2,7,K.fur); spPx(sct,bx+5,by+5,2,1,K.out);
+
+  // EARS
+  spDisc(sct,hx-7,hy,3,K.out); spDisc(sct,hx-7,hy,2,K.fur); spDisc(sct,hx-7,hy,1,K.bel);
+  spDisc(sct,hx+7,hy,3,K.out); spDisc(sct,hx+7,hy,2,K.fur); spDisc(sct,hx+7,hy,1,K.bel);
+
+  // HEAD
+  spDisc(sct,hx,hy,7,K.out);
+  spDisc(sct,hx,hy,6,K.fur);
+  spDisc(sct,hx,hy+3,3,K.bel);
+
+  // EYES
+  const ex1=hx-4,ex2=hx+4,ey=hy-1;
+  spDisc(sct,ex1,ey,3,K.out); spDisc(sct,ex1,ey,2,K.eye); spDisc(sct,ex1,ey,1,K.pup);
+  spPx(sct,ex1-1,ey-2,1,1,K.eye);
+  spDisc(sct,ex2,ey,3,K.out); spDisc(sct,ex2,ey,2,K.eye); spDisc(sct,ex2,ey,1,K.pup);
+  spPx(sct,ex2-1,ey-2,1,1,K.eye);
+
+  // NOSE + HIGHLIGHT
+  spPx(sct,hx-1,hy+2,2,1,K.nos);
+  spPx(sct,hx-2,hy-4,2,1,K.furH);
+}
+
+/* ── MAIN DRAW ─────────────────────────────────────────────── */
+function draw(tk){
+  const T=TIMES[tk];
+  ct.clearRect(0,0,W,H);
+
+  const HZ=140;
+  const SX=W/2|0, SY=HZ;
+
+  /* SKY */
+  const bh=Math.ceil(HZ/T.sky.length);
+  T.sky.forEach((c,i)=>{ct.fillStyle=c;ct.fillRect(0,i*bh,W,bh+2);});
+
+  /* MOON + STARS */
+  if(T.moon){
+    [[14,7],[40,5],[68,10],[108,4],[148,7],[175,4],
+     [22,22],[88,15],[155,9],[30,35],[120,28]].forEach(([x,y])=>{
+      if(y<HZ-20){p(x,y,'#c4d4f8');p(x+1,y,'#e0ecff');}
+    });
+    disc(24,22,9,'#cce0f8'); disc(29,19,8,'#0c1438');
+  }
+
+  /* SUN */
+  [58,44,30,20].forEach((rad,i)=>{
+    const a=[0.05,0.10,0.18,0.28][i];
+    ct.fillStyle=T.glow+a+')';
+    for(let dy=-rad;dy<=rad;dy++) for(let dx=-rad;dx<=rad;dx++)
+      if(dx*dx+dy*dy<=rad*rad&&SY+dy>=0&&SY+dy<H) ct.fillRect(SX+dx,SY+dy,1,1);
+  });
+  disc(SX,SY,18,tk==='sunrise'?'#f8e058':'#fffce8');
+  disc(SX,SY,14,T.sun);
+  disc(SX,SY,9,'#ffffff');
+
+  /* MIST */
+  for(let my=HZ-12;my<HZ+10;my++){
+    const a=Math.max(0,0.22-Math.abs(my-HZ)*0.02);
+    ct.fillStyle=T.glow+a+')'; ct.fillRect(0,my,W,1);
+  }
+
+  /* DISTANT CANOPY — 2 layers */
+  for(let x=0;x<W;x++){
+    const h=8+Math.round(Math.sin(x/18)*4+Math.sin(x/7)*2);
+    for(let y=HZ-h;y<HZ+1;y++){ct.fillStyle=y<HZ-h+3?T.c1+'bb':T.c1;ct.fillRect(x,y,1,1);}
+  }
+  for(let x=0;x<W;x++){
+    const h=16+Math.round(Math.sin(x/11)*6+Math.sin(x/5)*3+Math.cos(x/8)*2);
+    for(let y=HZ-h;y<HZ+2;y++){ct.fillStyle=y<HZ-h+4?T.c2:T.c3;ct.fillRect(x,y,1,1);}
+  }
+
+  /* GROUND */
+  ct.fillStyle=T.c3; ct.fillRect(0,HZ,W,H-HZ);
+  for(let x=0;x<W;x++){
+    const b=Math.round(Math.sin(x/14)*2);
+    p(x,HZ+b,'#1a0a00');
+    ct.fillStyle=T.c2; ct.fillRect(x,HZ+b+1,1,2);
+  }
+  // grass tufts
+  [[20,HZ-1],[48,HZ-2],[90,HZ-1],[130,HZ-2],[162,HZ-1],[178,HZ-2]].forEach(([x,y])=>{
+    ct.fillStyle=T.c2;
+    ct.fillRect(x,y,1,2); ct.fillRect(x+2,y,1,2); ct.fillRect(x+1,y-1,1,1);
+  });
+
+  /* DECORATIVE VINES — left and right edges only, thin */
+  for(let y=10;y<H-20;y++){
+    const vx=10+Math.round(Math.sin(y/22)*2);
+    const tw=y%8<4;
+    p(vx,  y, tw?'#2a5010':'#1a3a08');
+    p(vx+1,y, tw?'#3a7018':'#2a5010');
+    p(vx+2,y,'#1a0a00');
+    if(y%20===4){ p(vx-2,y,'#3a6818'); p(vx-3,y+1,'#2a5010'); }
+    if(y%20===14){ p(vx+3,y,'#3a6818'); p(vx+4,y+1,'#2a5010'); }
+  }
+  for(let y=10;y<H-20;y++){
+    const vx=W-13+Math.round(Math.sin(y/20)*2);
+    const tw=y%8<4;
+    p(vx,  y, tw?'#2a5010':'#1a3a08');
+    p(vx+1,y, tw?'#3a7018':'#2a5010');
+    p(vx+2,y,'#1a0a00');
+    if(y%18===2){ p(vx-2,y,'#3a6818'); p(vx-3,y+1,'#2a5010'); }
+    if(y%18===12){ p(vx+3,y,'#3a6818'); p(vx+4,y+1,'#2a5010'); }
+  }
+
+  /* BIRDS */
+  [[52,40],[59,35],[67,40],[148,32],[155,27],[163,32]].forEach(([x,y])=>{
+    if(y<HZ){p(x,y,'#0c1830');p(x+1,y-1,'#0c1830');p(x+2,y,'#0c1830');}
+  });
+
+  /* MONKEY — idle sprite, 5× scale, centered */
+  const SCALE=5;
+  const sp=document.createElement('canvas'); sp.width=32; sp.height=32;
+  const sc=sp.getContext('2d'); sc.imageSmoothingEnabled=false;
+  drawIdleMonkey(sc);
+
+  const spW=32*SCALE, spH=32*SCALE;               // 160 × 160
+  const spX=Math.round((W-spW)/2);                  // horizontally centered
+  const spY=Math.round(HZ - spH + 32*SCALE*0.78);  // feet land on ground
+
+  ct.imageSmoothingEnabled=false;
+  ct.drawImage(sp, spX, spY, spW, spH);
+
+  /* ARCHED TITLE */
+  const TITLE='MONKEY CLIMBER';
+  const ARC_R=88, ARC_DEG=116;
+  const ARC_RAD=ARC_DEG*Math.PI/180;
+  const startA=-Math.PI/2-ARC_RAD/2;
+  const stepA=ARC_RAD/(TITLE.length-1);
+  ct.save();
+  ct.font="bold 7px 'Press Start 2P'";
+  ct.textAlign='center'; ct.textBaseline='alphabetic';
+  for(let i=0;i<TITLE.length;i++){
+    if(TITLE[i]===' ') continue;
+    const angle=startA+i*stepA;
+    const cx=SX+ARC_R*Math.cos(angle), cy=SY+ARC_R*Math.sin(angle);
+    ct.save(); ct.translate(cx,cy); ct.rotate(angle+Math.PI/2);
+    ct.fillStyle='#1a0a00'; ct.fillText(TITLE[i],1,1);
+    ct.fillStyle=i<=5?'#ffd600':'#7fff00';
+    ct.fillText(TITLE[i],0,0);
+    ct.restore();
+  }
+  ct.restore();
+
+  /* VIGNETTE */
+  const vg=ct.createRadialGradient(W/2,H*0.5,W*0.12,W/2,H*0.5,W*0.72);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.42)');
+  ct.fillStyle=vg; ct.fillRect(0,0,W,H);
+}
+
+function go(t,btn){
+  document.querySelectorAll('.btn').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  document.fonts.ready.then(()=>draw(t));
+}
+document.fonts.ready.then(()=>draw('sunrise'));
+</script>
+</body>
+</html>

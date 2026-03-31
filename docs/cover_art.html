@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cover Art — Monkey Climber</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;500&display=swap');
+:root{
+  --bg:#0e1f0e;--border:rgba(76,175,80,0.22);--neon:#7fff00;
+  --yellow:#ffd600;--cream:#fef9ec;--muted:#6a9a6a;--fn:'Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:20px 16px 60px;}
+.container{max-width:1020px;margin:0 auto;}
+h1{font-family:'Press Start 2P',monospace;font-size:clamp(11px,2vw,16px);color:var(--yellow);
+   text-shadow:2px 2px 0 #3a1a00;margin-bottom:4px;line-height:1.6;}
+.subtitle{color:var(--muted);font-size:12px;margin-bottom:28px;}
+.sec-label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--neon);
+   letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;}
+hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;}
+.tab{font-family:'Press Start 2P',monospace;font-size:7px;padding:7px 14px;border-radius:6px;
+     border:1px solid rgba(76,175,80,0.3);background:rgba(45,106,45,0.08);
+     color:var(--muted);cursor:pointer;letter-spacing:.05em;transition:all .15s;}
+.tab:hover{border-color:#4caf50;color:#a8d54f;}
+.tab.on{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,0,0.06);}
+.canvas-wrap{background:#111;border-radius:12px;padding:16px;
+  border:1px solid var(--border);display:inline-block;max-width:100%;overflow:hidden;}
+#coverCanvas{image-rendering:pixelated;image-rendering:crisp-edges;
+  display:block;max-width:100%;height:auto;border-radius:4px;}
+.layout{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;}
+.sidebar{flex:1;min-width:240px;display:flex;flex-direction:column;gap:18px;}
+.info-card{background:rgba(45,106,45,0.08);border:1px solid var(--border);border-radius:10px;padding:16px;}
+.info-card h3{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--yellow);margin-bottom:10px;line-height:1.6;}
+.info-card li{font-size:11px;color:var(--muted);padding:3px 0 3px 14px;position:relative;line-height:1.6;list-style:none;}
+.info-card li::before{content:'▸';position:absolute;left:0;color:var(--neon);}
+.prompt-box{background:rgba(10,26,10,0.7);border:1px solid var(--border);
+  border-left:3px solid var(--neon);border-radius:8px;
+  padding:12px 16px;font-size:11px;color:#a8d54f;line-height:1.8;word-break:break-word;}
+.size-badge{display:inline-flex;align-items:center;gap:6px;font-family:'Press Start 2P',monospace;
+  font-size:7px;padding:5px 12px;border-radius:100px;
+  background:rgba(127,255,0,0.06);border:1px solid rgba(127,255,0,0.25);color:var(--neon);}
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.gcard{background:rgba(45,106,45,0.08);border:1px solid var(--border);border-radius:8px;padding:12px;}
+.gcard h4{font-family:'Press Start 2P',monospace;font-size:6px;color:var(--yellow);margin-bottom:6px;line-height:1.6;}
+.gcard p{font-size:10px;color:var(--muted);line-height:1.6;}
+.palette{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.sw{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.swc{width:24px;height:24px;border-radius:4px;border:1px solid rgba(76,175,80,0.2);}
+.swn{font-size:8px;color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>&#x1F3A8; COVER ART</h1>
+  <p class="subtitle">Arte de capa — Monkey Climber · Pixel Art · Vista do Topo da Selva</p>
+
+  <div class="sec-label">Formato</div>
+  <div class="tabs">
+    <button class="tab on" onclick="setFmt('banner')">App Store / Google Play · 1024×500</button>
+    <button class="tab" onclick="setFmt('itchio')">itch.io · 630×500</button>
+    <button class="tab" onclick="setFmt('square')">Ícone · 500×500</button>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="canvas-wrap">
+        <canvas id="coverCanvas"></canvas>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <span class="size-badge" id="sizeBadge">1024 × 500 px</span>
+        <span style="font-size:11px;color:var(--muted);">Canvas: <strong style="color:var(--cream)" id="nativeSize">256 × 125 px</strong> escalado 4×</span>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="info-card">
+        <h3>COMPOSIÇÃO</h3>
+        <ul>
+          <li>Macaco no pico de uma árvore gigante, braços abertos</li>
+          <li>Câmera levemente abaixo — perspectiva de conquista</li>
+          <li>Amanhecer laranja-dourado no horizonte</li>
+          <li>Mar de copas em névoa nas camadas abaixo</li>
+          <li>Lua ainda visível no céu azul escuro</li>
+          <li>Logo dourado no terço superior com tagline</li>
+          <li>Bananas e cipós como detalhe narrativo</li>
+        </ul>
+      </div>
+      <div>
+        <div class="sec-label">Paleta da capa</div>
+        <div class="palette" id="palRow"></div>
+      </div>
+      <div>
+        <div class="sec-label">Prompt para IA</div>
+        <div class="prompt-box" id="promptBox"></div>
+      </div>
+      <div>
+        <div class="sec-label">Notas de uso</div>
+        <div class="guide">
+          <div class="gcard"><h4>LEGIBILIDADE</h4><p>Reduza para 60px de largura — o macaco ainda deve ser reconhecível pela silhueta e braços abertos.</p></div>
+          <div class="gcard"><h4>LOGO</h4><p>Margem mínima de 8% de cada lado. Nunca cole nas bordas — lojas de app cortam as bordas em alguns contextos.</p></div>
+          <div class="gcard"><h4>CONTRASTE</h4><p>Logo amarelo sobre céu escuro: sempre visível. Teste em modo escuro e claro antes de publicar.</p></div>
+          <div class="gcard"><h4>ADAPTAR</h4><p>Para ícone quadrado, corte no centro mantendo macaco + logo. O square crop funciona direto.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── HELPERS ──────────────────────────────────────────────────
+function p(ct,x,y,c){ct.fillStyle=c;ct.fillRect(x|0,y|0,1,1);}
+function r(ct,x,y,w,h,c){if(w<=0||h<=0)return;ct.fillStyle=c;ct.fillRect(x|0,y|0,w|0,h|0);}
+function disc(ct,cx,cy,rad,c){
+  ct.fillStyle=c;
+  for(let dy=-rad;dy<=rad;dy++) for(let dx=-rad;dx<=rad;dx++)
+    if(dx*dx+dy*dy<=rad*rad) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+}
+
+// ── SKY GRADIENT ROWS ────────────────────────────────────────
+const SKY=[
+  '#071228','#091830','#0d2040','#122850','#183060','#1e386e',
+  '#253f7a','#2c4882','#34528e','#3c5c9a','#4468a6','#4e72b0',
+  '#587eba','#6288c2','#6e94ca','#7aa0d2','#86acda','#94b8e0',
+  '#a2c4e6','#b2d0ec','#c4dcf2','#d4e8f6','#e2f0fa','#eef6fc',
+  '#eef0f8','#e8e4f0','#e0d8e8','#d8cce0','#d0c0d8','#c8b4d0',
+  '#c0a8c8','#ba9ec0','#b694b8','#b28ab0','#b082a8','#b07aa0',
+  '#b07098','#b06690','#b05c88','#ae5280','#ae4878','#b04070',
+  '#b23868','#b43060','#b62858','#b82050','#ba1848','#bc1040',
+  '#be1038','#c01430','#c21c28','#c42420','#c63018','#ca3c18',
+  '#ce4a18','#d45818','#da6618','#e07418','#e68218','#ec9020',
+  '#f09e28','#f4aa30','#f8b638','#fac040','#fcc84a','#fed054',
+  '#fed85e','#fee06a','#fee876','#fff082','#fff890','#fffca0',
+];
+
+// ── DRAW COVER ───────────────────────────────────────────────
+function drawCover(W,H){
+  const cv=document.getElementById('coverCanvas');
+  cv.width=W; cv.height=H;
+  const ct=cv.getContext('2d');
+
+  const HOR=Math.round(H*0.60);
+  const SUNX=Math.round(W*0.68);
+  const SUNY=Math.round(H*0.65);
+
+  // SKY
+  for(let y=0;y<HOR;y++){
+    const t=y/HOR;
+    const idx=Math.floor(t*(SKY.length-1));
+    ct.fillStyle=SKY[Math.min(idx,SKY.length-1)];
+    ct.fillRect(0,y,W,1);
+  }
+
+  // STARS
+  [[10,4],[24,9],[42,3],[66,11],[92,5],[118,8],[142,3],
+   [170,10],[196,4],[220,9],[244,3],[272,7],[288,12],
+   [18,18],[58,14],[104,19],[152,13],[202,17],[252,12]
+  ].forEach(([sx,sy])=>{
+    if(sx<W&&sy<HOR*0.42){
+      p(ct,sx,sy,'#d8e8ff'); if(sx+1<W)p(ct,sx+1,sy,'#b0c8f0');
+    }
+  });
+
+  // MOON
+  const MX=Math.round(W*0.10), MY=Math.round(H*0.09);
+  disc(ct,MX,MY,5,'#c0d4f0');
+  disc(ct,MX+3,MY-2,4,'#1e3870');
+  p(ct,MX-3,MY+3,'#e0eeff');
+
+  // SUN  glow
+  const G=ct.createRadialGradient(SUNX,SUNY,0,SUNX,SUNY,18);
+  G.addColorStop(0,'rgba(255,255,200,0.5)');
+  G.addColorStop(0.4,'rgba(255,210,100,0.3)');
+  G.addColorStop(1,'rgba(255,160,60,0)');
+  ct.fillStyle=G; ct.fillRect(SUNX-20,SUNY-20,40,40);
+  disc(ct,SUNX,SUNY,6,'#fef8c0'); disc(ct,SUNX,SUNY,5,'#ffffff');
+
+  // HORIZON GLOW
+  for(let y=HOR-8;y<=HOR+4;y++){
+    const t=1-Math.abs((y-HOR)/12);
+    ct.fillStyle=`rgba(255,196,80,${t*0.45})`;
+    ct.fillRect(0,y,W,1);
+  }
+
+  // CLOUDS
+  function cloud(x,y,w,ca,cb){
+    r(ct,x,y,w,3,ca);r(ct,x+3,y-2,w-6,2,ca);
+    r(ct,x+1,y-1,w-2,1,cb);r(ct,x,y+1,w,2,cb);
+  }
+  cloud(Math.round(W*.04),Math.round(H*.10),Math.round(W*.18),'#d8d0f0','#c8b8e0');
+  cloud(Math.round(W*.72),Math.round(H*.07),Math.round(W*.15),'#f0d8b0','#e0c898');
+  cloud(Math.round(W*.38),Math.round(H*.14),Math.round(W*.13),'#e8d8c0','#d8c8b0');
+  cloud(Math.round(W*.84),Math.round(H*.17),Math.round(W*.10),'#f0e0c0','#e0d0b0');
+
+  // CANOPY LAYER 3 — far misty
+  const L3=HOR-1;
+  for(let x=0;x<W;x+=2){
+    const h=2+Math.round(Math.sin(x*.28+0.5)*1.2+Math.sin(x*.11)*1);
+    r(ct,x,L3-h,2,h,'rgba(40,70,35,0.5)');
+  }
+  r(ct,0,L3,W,2,'rgba(60,100,50,0.35)');
+
+  // CANOPY LAYER 2 — mid hazy
+  const L2=HOR+8;
+  for(let x=0;x<W;x+=2){
+    const h=4+Math.round(Math.sin(x*.20+1)*2.5+Math.sin(x*.09)*2);
+    const c=(Math.floor(x/5))%2===0?'#2a5818':'#306020';
+    r(ct,x,L2-h,2,h+5,c);
+  }
+  r(ct,0,L2,W,2,'rgba(20,46,12,0.5)');
+
+  // CANOPY LAYER 1 — near rich
+  const L1=HOR+18;
+  for(let x=0;x<W;x+=2){
+    const h=6+Math.round(Math.sin(x*.16+0.3)*4+Math.sin(x*.07)*3);
+    const pick=[(x)%7,'#3a7820','#2d6a18','#4a9028','#3a8020','#2d6a18','#4a9028','#358020'];
+    const c=typeof pick[x%7]==='string'?pick[x%7]:'#3a7820';
+    r(ct,x,L1-h,2,h+8,c);
+    if(h>8) p(ct,x,L1-h,'#62aa38');
+    if(h>7) p(ct,x+1,L1-h+1,'#4a9028');
+  }
+
+  // GROUND
+  r(ct,0,L1+2,W,H-L1,'#182e10');
+
+  // HERO TREE TRUNK
+  const TX=Math.round(W*0.5);
+  const TW=Math.max(9,Math.round(W*0.075));
+  const TTOP=Math.round(H*0.14);
+  for(let y=TTOP;y<H;y++){
+    const ex=Math.round((y-TTOP)*0.03);
+    const tx=TX-Math.round((TW+ex*2)/2);
+    const tw=TW+ex*2;
+    const grain=y%6===0?'#3e2a1a':y%9===4?'#7a5438':'#5c3e28';
+    r(ct,tx,y,tw,1,grain);
+    p(ct,tx+1,y,'#7a5438');
+    p(ct,tx+tw-2,y,'#3e2a1a');
+    p(ct,tx,y,'#1a0a00');p(ct,tx+tw-1,y,'#1a0a00');
+  }
+
+  // FOLIAGE MASS
+  const FCX=TX, FCY=Math.round(H*0.22);
+  const FR=Math.round(W*0.135);
+  disc(ct,FCX,FCY,FR+2,'#1a0a00');
+  disc(ct,FCX,FCY,FR,'#2d6a18');
+  disc(ct,FCX-2,FCY-1,FR-1,'#3a8020');
+  disc(ct,FCX-3,FCY-3,Math.round(FR*.62),'#4a9028');
+  disc(ct,FCX-4,FCY-4,Math.round(FR*.38),'#5aaa30');
+  // top highlights
+  p(ct,FCX-4,FCY-FR,'#80cc48');p(ct,FCX-3,FCY-FR-1,'#80cc48');p(ct,FCX-2,FCY-FR,'#a0e060');
+  p(ct,FCX+2,FCY-FR+1,'#5aaa30');
+
+  // Side foliage clusters
+  const BLX=FCX-FR-1, BLY=FCY+4;
+  disc(ct,BLX,BLY,Math.round(FR*.52),'#2d6a18');
+  disc(ct,BLX-1,BLY-1,Math.round(FR*.42),'#3a8020');
+  disc(ct,BLX+2,BLY+2,Math.round(FR*.30),'#4a9028');
+
+  const BRX=FCX+FR+1, BRY=FCY+5;
+  disc(ct,BRX,BRY,Math.round(FR*.48),'#2d6a18');
+  disc(ct,BRX+1,BRY-1,Math.round(FR*.38),'#3a8020');
+  disc(ct,BRX-2,BRY+2,Math.round(FR*.26),'#4a9028');
+
+  // VINES hanging
+  [[FCX-Math.round(FR*.5),FCY+Math.round(FR*.45),0],
+   [FCX+Math.round(FR*.3),FCY+Math.round(FR*.5),1],
+   [FCX-Math.round(FR*.8),FCY+Math.round(FR*.3),2]
+  ].forEach(([vx,vy0,vi])=>{
+    for(let y=vy0;y<vy0+Math.round(H*.16)&&y<H;y++){
+      const w=Math.round(Math.sin((y-vy0)*.28+vi)*2);
+      const vc=(y-vy0)%10<5?'#3a6a18':'#2d5010';
+      p(ct,vx+w,y,vc);
+      if((y-vy0)%14===vi*4&&vx+w-3>=0){
+        p(ct,vx+w-2,y,'#4a9028');p(ct,vx+w-3,y+1,'#2d6a18');
+        p(ct,vx+w+2,y,'#4a9028');p(ct,vx+w+3,y+1,'#2d6a18');
+      }
+    }
+  });
+
+  // FRUITS
+  // Banana bunch right side
+  const bx=FCX+Math.round(FR*.52), by=FCY+Math.round(FR*.18);
+  p(ct,bx,by,'#5c3e28'); p(ct,bx,by+1,'#5c3e28');
+  r(ct,bx-3,by+2,6,2,'#ffd600'); r(ct,bx-4,by+3,4,1,'#e6b800');
+  p(ct,bx-1,by+2,'#fff080'); p(ct,bx,by+2,'#fff080');
+  r(ct,bx-2,by+5,5,2,'#ffd600'); r(ct,bx-3,by+6,3,1,'#e6b800');
+  // Red fruits left side
+  const rx=FCX-Math.round(FR*.58), ry=FCY+Math.round(FR*.28);
+  disc(ct,rx,ry,3,'#c81818'); disc(ct,rx,ry,2,'#e83030'); p(ct,rx-1,ry-1,'#ff7070');
+  disc(ct,rx+5,ry-2,2,'#c81818'); disc(ct,rx+5,ry-2,1,'#e83030');
+  disc(ct,rx+2,ry+4,2,'#c81818'); disc(ct,rx+2,ry+4,1,'#e83030');
+
+  // HERO MONKEY
+  drawMonkey(ct, TX, FCY-FR+2, W, H);
+
+  // LOGO + TAGLINE
+  drawLogo(ct, W, H);
+
+  // VIGNETTE
+  const vg=ct.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);
+  vg.addColorStop(0,'rgba(0,0,0,0)');
+  vg.addColorStop(1,'rgba(0,0,0,0.42)');
+  ct.fillStyle=vg; ct.fillRect(0,0,W,H);
+}
+
+// ── HERO MONKEY ──────────────────────────────────────────────
+function drawMonkey(ct,cx,cy,W){
+  const sc=Math.max(1,Math.round(W/86));
+  const K={out:'#1a0a00',fur:'#c87850',furH:'#d9966a',bel:'#e8a878',eye:'#f5f0e0',pup:'#1a0a00',nos:'#8b3818'};
+
+  function dp(ox,oy,c){ct.fillStyle=c;ct.fillRect((cx+ox*sc)|0,(cy+oy*sc)|0,sc,sc);}
+  function dd(ox,oy,rad,c){
+    ct.fillStyle=c;
+    for(let dy=-rad;dy<=rad;dy++) for(let dx=-rad;dx<=rad;dx++)
+      if(dx*dx+dy*dy<=rad*rad) ct.fillRect((cx+(ox+dx)*sc)|0,(cy+(oy+dy)*sc)|0,sc,sc);
+  }
+  function dr(ox,oy,w,h,c){ct.fillStyle=c;ct.fillRect((cx+ox*sc)|0,(cy+oy*sc)|0,w*sc,h*sc);}
+
+  // shadow
+  ct.save(); ct.fillStyle='rgba(0,0,0,0.28)';
+  ct.beginPath(); ct.ellipse(cx|0,(cy+9*sc)|0,7*sc,2*sc,0,0,Math.PI*2); ct.fill(); ct.restore();
+
+  // tail curving up-right
+  [[4,-3],[5,-4],[6,-5],[6,-6],[5,-6],[4,-5]].forEach(([ox,oy])=>{
+    dr(ox,oy,1,1,K.out); ct.fillStyle=K.fur; ct.fillRect((cx+ox*sc)|0,(cy+oy*sc)|0,sc,sc);
+  });
+
+  // body
+  dd(0,3,4,K.out); dd(0,3,3,K.fur); dd(0,4,2,K.bel);
+
+  // legs dangling
+  dr(-3,7,1,4,K.out); dr(-2,7,1,4,K.fur); dr(-4,10,2,1,K.out);
+  dr(2,7,1,4,K.out);  dr(3,7,1,4,K.fur);  dr(3,10,2,1,K.out);
+
+  // arms wide triumph
+  dr(-10,0,2,1,K.out); dr(-9,0,2,3,K.fur); dr(-11,-1,2,2,K.out); dr(-8,-1,1,2,K.out);
+  dr(8,0,2,1,K.out);   dr(8,0,2,3,K.fur);  dr(7,-1,1,2,K.out);   dr(10,-1,2,2,K.out);
+  dp(-11,1,K.bel); dp(-11,2,K.bel); dp(11,1,K.bel); dp(11,2,K.bel);
+
+  // ears
+  dd(-5,-4,2,K.out); dd(-5,-4,1,K.fur); dp(-5,-4,K.bel);
+  dd(5,-4,2,K.out);  dd(5,-4,1,K.fur);  dp(5,-4,K.bel);
+
+  // head
+  dd(0,-4,4,K.out); dd(0,-4,3,K.fur);
+
+  // muzzle
+  dd(0,-2,2,K.bel);
+
+  // eyes — wide happy
+  dd(-2,-5,2,K.out); dd(-2,-5,1,K.eye); dp(-2,-5,K.pup); dp(-3,-6,K.eye);
+  dd(2,-5,2,K.out);  dd(2,-5,1,K.eye);  dp(2,-5,K.pup);  dp(1,-6,K.eye);
+
+  // happy open mouth
+  dp(-2,-3,K.out); dp(-1,-2,K.out); dp(0,-2,K.out); dp(1,-2,K.out); dp(2,-3,K.out);
+  dp(-1,-2,K.bel); dp(0,-2,K.bel); dp(1,-2,K.bel);
+
+  // nose
+  dp(-1,-4,K.nos); dp(0,-4,K.nos);
+
+  // forehead highlight
+  dp(-1,-7,K.furH); dp(0,-7,K.furH);
+}
+
+// ── LOGO ────────────────────────────────────────────────────
+function drawLogo(ct,W,H){
+  const lgy=Math.round(H*.11);
+  const s1=Math.max(6,Math.round(W*.056));
+  const s2=Math.max(5,Math.round(W*.042));
+  const cx=Math.round(W/2);
+  const offs=Math.round(s1*.17);
+
+  // shadow
+  ct.save();
+  ct.font=`bold ${s1}px 'Press Start 2P'`; ct.textAlign='center';
+  ct.fillStyle='#1a0a00';
+  ct.fillText('MONKEY',cx+offs,lgy+offs);
+  ct.font=`bold ${s2}px 'Press Start 2P'`;
+  ct.fillText('CLIMBER',cx+offs,lgy+s1+3+offs);
+  ct.restore();
+
+  // color
+  ct.save();
+  ct.font=`bold ${s1}px 'Press Start 2P'`; ct.textAlign='center';
+  ct.fillStyle='#ffd600'; ct.fillText('MONKEY',cx,lgy);
+  ct.font=`bold ${s2}px 'Press Start 2P'`;
+  ct.fillStyle='#7fff00'; ct.fillText('CLIMBER',cx,lgy+s1+3);
+  ct.restore();
+
+  // corner gems
+  const gy=lgy-s1+2;
+  const gx1=cx-Math.round(s1*3.0), gx2=cx+Math.round(s1*3.0)-4;
+  [[gx1,gy],[gx2,gy],[gx1,lgy+s2+4],[gx2,lgy+s2+4]].forEach(([gx,gy2])=>{
+    r(ct,gx,gy2,4,4,'#ffd600'); r(ct,gx+1,gy2+1,2,2,'#fff090');
+  });
+
+  // tagline
+  const tgy=lgy+s1+s2+10;
+  ct.save();
+  ct.font=`${Math.max(4,Math.round(W*.028))}px 'Press Start 2P'`;
+  ct.fillStyle='#b8e880'; ct.textAlign='center';
+  ct.shadowColor='#1a0a00'; ct.shadowOffsetX=1; ct.shadowOffsetY=1;
+  ct.fillText('HOW HIGH CAN YOU CLIMB?',cx,tgy);
+  ct.restore();
+}
+
+// ── FORMAT DATA ──────────────────────────────────────────────
+const FMTS={
+  banner:{W:256,H:125,scale:4,label:'1024 × 500 px',native:'256 × 125 px'},
+  itchio:{W:200,H:159,scale:3.15,label:'630 × 500 px',native:'200 × 159 px'},
+  square:{W:160,H:160,scale:3.125,label:'500 × 500 px',native:'160 × 160 px'},
+};
+const PROMPTS={
+  banner:'monkey climber game cover art, pixel art, 1024x500 wide landscape banner, triumphant cartoon monkey standing at the top of a giant tropical tree, arms spread wide in victory, looking down at vast layered jungle canopy below, warm sunrise dawn sky with deep blue at top, orange and gold horizon glow, moon still visible upper left, misty green treetops in layered distance, colorful tropical fruits and hanging vines as details, "MONKEY CLIMBER" logo space at top, vibrant retro pixel art game cover, professional banner composition, crisp pixels',
+  itchio:'monkey climber game cover art, pixel art, 630x500 banner, triumphant monkey at top of giant jungle tree with arms wide open, jungle canopy sea below from birds-eye view, sunrise sky background with warm orange horizon, moon in upper dark sky, centered vertical composition, tropical fruits and vines as details, bright retro pixel art style, game banner for itch.io, crisp pixels',
+  square:'monkey climber game icon art, pixel art, 500x500, close crop on triumphant cartoon monkey at the very top of a tree, arms spread wide in victory pose, big expressive happy eyes, jungle canopy below in warm sunrise light, bold silhouette readable at small icon sizes, no text, retro pixel art game icon style, vibrant colors, crisp pixels',
+};
+
+let loaded=false;
+function setFmt(fmt){
+  document.querySelectorAll('.tab').forEach((t,i)=>
+    t.classList.toggle('on',['banner','itchio','square'][i]===fmt));
+  const f=FMTS[fmt];
+  const cv=document.getElementById('coverCanvas');
+  cv.style.width=Math.round(f.W*f.scale)+'px';
+  cv.style.height=Math.round(f.H*f.scale)+'px';
+  document.getElementById('sizeBadge').textContent=f.label;
+  document.getElementById('nativeSize').textContent=f.native;
+  document.getElementById('promptBox').textContent=PROMPTS[fmt];
+  drawCover(f.W,f.H);
+}
+
+// PALETTE
+[{c:'#071228',n:'Night'},{c:'#ee4030',n:'Sunrise'},{c:'#f09040',n:'Dawn'},
+ {c:'#fef890',n:'Horizon'},{c:'#2d6a18',n:'Canopy'},{c:'#4a9028',n:'Foliage'},
+ {c:'#5c3e28',n:'Trunk'},{c:'#c87850',n:'Monkey'},{c:'#ffd600',n:'Logo'},
+ {c:'#7fff00',n:'Neon'}
+].forEach(({c,n})=>{
+  const row=document.getElementById('palRow');
+  const sw=document.createElement('div'); sw.className='sw';
+  sw.innerHTML=`<div class="swc" style="background:${c}"></div><span class="swn">${n}</span>`;
+  row.appendChild(sw);
+});
+
+document.fonts.ready.then(()=>{ setFmt('banner'); });
+</script>
+</body>
+</html>

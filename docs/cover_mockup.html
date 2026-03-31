@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cover Art Mockup — Monkey Climber</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500&display=swap');
+:root {
+  --bg: #0c0c10;
+  --surface: #131318;
+  --border: rgba(255,255,255,0.07);
+  --neon: #7fff00;
+  --yellow: #ffd600;
+  --cream: #f0ede6;
+  --muted: #6a7a6a;
+  --orange: #ff8c00;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --pixel: 'Press Start 2P', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--cream);
+  font-family: var(--sans);
+  padding: 32px 20px 80px;
+  min-height: 100vh;
+}
+.container { max-width: 1080px; margin: 0 auto; }
+
+/* HEADER */
+.header { margin-bottom: 40px; }
+.header-tag {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--neon); letter-spacing: .15em;
+  text-transform: uppercase; margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.header-tag::before { content: ''; width: 24px; height: 1px; background: var(--neon); }
+.header h1 {
+  font-family: var(--pixel); font-size: clamp(13px, 2.2vw, 20px);
+  color: var(--yellow); line-height: 1.7;
+  text-shadow: 3px 3px 0 #3a1a00; margin-bottom: 8px;
+}
+.header p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+/* TABS */
+.tabs { display: flex; gap: 4px; margin-bottom: 32px; flex-wrap: wrap; }
+.tab {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .08em;
+  padding: 8px 16px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--muted);
+  cursor: pointer; transition: all .15s; text-transform: uppercase;
+}
+.tab:hover { border-color: rgba(255,255,255,0.2); color: var(--cream); }
+.tab.on { border-color: var(--yellow); color: var(--yellow); background: rgba(255,214,0,0.05); }
+
+/* FORMAT PANEL */
+.format-panel { display: none; }
+.format-panel.on { display: block; }
+
+/* MOCKUP FRAME */
+.mockup-outer {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 24px;
+  margin-bottom: 32px;
+  position: relative;
+}
+.mockup-outer::before {
+  content: attr(data-label);
+  font-family: var(--mono); font-size: 9px;
+  color: var(--muted); letter-spacing: .1em;
+  position: absolute; top: -1px; left: 0;
+  background: var(--surface); padding: 0 10px;
+  border: 1px solid var(--border); border-top: none;
+  transform: translateY(-100%);
+}
+.mockup-frame {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1.5px solid rgba(255,255,255,0.1);
+}
+
+/* ZONE STYLES */
+.zone {
+  position: absolute;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; overflow: hidden;
+}
+.zone-label {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: .08em; text-transform: uppercase;
+  line-height: 1.6; pointer-events: none;
+}
+.zone-sub {
+  font-family: var(--mono); font-size: 8px;
+  opacity: .6; margin-top: 4px; line-height: 1.5;
+}
+.zone-tag {
+  font-family: var(--mono); font-size: 7px;
+  padding: 2px 7px; border-radius: 2px; margin-top: 5px;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+
+/* Zone color themes */
+.z-sky { background: #0d1830; border: 1px dashed rgba(80,120,200,0.3); color: #6090d0; }
+.z-sky .zone-tag { background: rgba(80,120,200,0.12); border: 1px solid rgba(80,120,200,0.3); color: #8ab0e8; }
+
+.z-sun { background: rgba(248,160,32,0.12); border: 1px dashed rgba(248,160,32,0.4); color: #f8c060; }
+.z-sun .zone-tag { background: rgba(248,160,32,0.1); border: 1px solid rgba(248,160,32,0.4); color: #f8c060; }
+
+.z-canopy { background: #0d200a; border: 1px dashed rgba(60,120,30,0.4); color: #5a9a30; }
+.z-canopy .zone-tag { background: rgba(60,120,30,0.12); border: 1px solid rgba(60,120,30,0.3); color: #7ab840; }
+
+.z-canopy2 { background: #0a1808; border: 1px dashed rgba(40,90,20,0.4); color: #3a6a18; }
+.z-canopy2 .zone-tag { background: rgba(40,90,20,0.12); border: 1px solid rgba(40,90,20,0.3); color: #5a9a28; }
+
+.z-tree { background: rgba(80,40,10,0.35); border: 1px dashed rgba(140,80,30,0.5); color: #c87040; }
+.z-tree .zone-tag { background: rgba(140,80,30,0.1); border: 1px solid rgba(140,80,30,0.4); color: #d09060; }
+
+.z-monkey { background: rgba(200,120,80,0.15); border: 2px dashed rgba(200,120,80,0.6); color: #e09060; }
+.z-monkey .zone-tag { background: rgba(200,120,80,0.12); border: 1px solid rgba(200,120,80,0.5); color: #e8a878; }
+
+.z-logo { background: rgba(255,214,0,0.08); border: 2px dashed rgba(255,214,0,0.5); color: var(--yellow); }
+.z-logo .zone-tag { background: rgba(255,214,0,0.08); border: 1px solid rgba(255,214,0,0.4); color: var(--yellow); }
+
+.z-vine { background: rgba(50,100,20,0.15); border: 1px dashed rgba(100,180,40,0.3); color: #5a9020; }
+.z-vine .zone-tag { background: rgba(50,100,20,0.1); border: 1px solid rgba(80,150,30,0.3); color: #7ab830; }
+
+.z-safe { background: transparent; border: 2px solid rgba(255,214,0,0.2); pointer-events: none; }
+.z-safe .zone-label { color: rgba(255,214,0,0.5); font-size: 8px; }
+
+.z-fruit { background: rgba(255,140,0,0.12); border: 1px dashed rgba(255,140,0,0.4); color: var(--orange); }
+.z-fruit .zone-tag { background: rgba(255,140,0,0.08); border: 1px solid rgba(255,140,0,0.3); color: var(--orange); }
+
+/* LEGEND */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px;
+  padding: 16px; background: var(--surface); border: 1px solid var(--border);
+}
+.legend-item {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: 9px; color: var(--muted);
+}
+.legend-swatch {
+  width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0;
+}
+
+/* ANNOTATION TABLE */
+.ann-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 28px; }
+.ann-table th {
+  font-family: var(--mono); font-size: 8px; letter-spacing: .1em;
+  color: var(--neon); padding: 8px 12px; text-align: left;
+  border-bottom: 1px solid var(--border); text-transform: uppercase;
+}
+.ann-table td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: #a0b0a0; }
+.ann-table td:first-child { color: var(--cream); font-family: var(--mono); font-size: 10px; }
+.ann-table tr:last-child td { border-bottom: none; }
+.ann-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 2px;
+  font-family: var(--mono); font-size: 8px; font-weight: 500;
+  margin-right: 6px; flex-shrink: 0;
+}
+
+/* PROMPT SECTION */
+.prompt-block {
+  background: #0a120a; border: 1px solid rgba(127,255,0,0.15);
+  border-left: 3px solid var(--neon);
+  padding: 16px 18px; font-family: var(--mono);
+  font-size: 10px; color: #7ab848; line-height: 1.9;
+  word-break: break-word; margin-bottom: 10px;
+}
+.prompt-label {
+  font-family: var(--mono); font-size: 8px; color: var(--neon);
+  letter-spacing: .12em; text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.prompt-neg {
+  background: #120a0a; border: 1px solid rgba(255,80,80,0.15);
+  border-left: 3px solid rgba(255,80,80,0.5);
+  padding: 16px 18px; font-family: var(--mono);
+  font-size: 10px; color: #c08080; line-height: 1.9;
+  word-break: break-word;
+}
+
+/* TIPS */
+.tips { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap: 12px; margin-top: 4px; }
+.tip {
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 14px; font-size: 10px; color: var(--muted); line-height: 1.7;
+}
+.tip strong { display: block; font-family: var(--mono); font-size: 8px; color: var(--cream); letter-spacing: .06em; margin-bottom: 5px; text-transform: uppercase; }
+
+hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-tag">Cover Art · Layout Mockup</div>
+    <h1>MONKEY CLIMBER</h1>
+    <p>Mockup de composição — Conceito B · Vista do topo da selva ao nascer do sol</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" onclick="show('banner', this)">App Store / Play · 1024 × 500</button>
+    <button class="tab" onclick="show('itchio', this)">itch.io · 630 × 500</button>
+    <button class="tab" onclick="show('square', this)">Square · 512 × 512</button>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       FORMAT: BANNER 1024 × 500
+  ════════════════════════════════════════════════ -->
+  <div class="format-panel on" id="panel-banner">
+    <div class="mockup-outer" data-label="BANNER · 1024 × 500 px  (mockup em 768 × 375)">
+      <div class="mockup-frame" style="width:768px;height:375px;">
+
+        <!-- SKY -->
+        <div class="zone z-sky" style="inset:0 0 45% 0;">
+          <span class="zone-label">CÉU NOTURNO → NASCER DO SOL</span>
+          <span class="zone-sub">Degraus de cor: azul-noite → roxo → laranja → dourado<br>~8 faixas de 6px cada (sem gradiente suave)</span>
+          <span class="zone-tag">layer 1 — fundo</span>
+        </div>
+
+        <!-- SUN HALO -->
+        <div class="zone z-sun" style="left:50%;top:30%;transform:translate(-50%,-50%);width:220px;height:120px;border-radius:50%;">
+          <span class="zone-label">SOL + HALO</span>
+          <span class="zone-sub">Disco branco-amarelo<br>Raios horizontais em alpha</span>
+          <span class="zone-tag">layer 2</span>
+        </div>
+
+        <!-- DISTANT CANOPY -->
+        <div class="zone z-canopy" style="left:0;right:0;bottom:28%;top:48%;">
+          <span class="zone-label">CANOPY DISTANTE (névoa)</span>
+          <span class="zone-sub">Silhuetas de copas irregulares<br>Misturadas com névoa dourada</span>
+          <span class="zone-tag">layer 3</span>
+        </div>
+
+        <!-- NEAR CANOPY -->
+        <div class="zone z-canopy2" style="left:0;right:0;bottom:0;top:66%;">
+          <span class="zone-label">CANOPY PRÓXIMO</span>
+          <span class="zone-sub">Verde escuro saturado · primeiro plano</span>
+          <span class="zone-tag">layer 4</span>
+        </div>
+
+        <!-- VINE LEFT -->
+        <div class="zone z-vine" style="left:0;top:0;bottom:0;width:7%;">
+          <span class="zone-label" style="writing-mode:vertical-lr">CIPÓ ESQ</span>
+        </div>
+
+        <!-- VINE RIGHT -->
+        <div class="zone z-vine" style="right:0;top:0;bottom:0;width:7%;">
+          <span class="zone-label" style="writing-mode:vertical-rl">CIPÓ DIR</span>
+        </div>
+
+        <!-- TREE TRUNK CENTER -->
+        <div class="zone z-tree" style="left:44%;right:44%;bottom:0;top:50%;">
+          <span class="zone-label">TRONCO</span>
+          <span class="zone-tag">layer 5</span>
+        </div>
+
+        <!-- MONKEY -->
+        <div class="zone z-monkey" style="left:42%;right:40%;top:36%;height:22%;">
+          <span class="zone-label">🐒 MACACO</span>
+          <span class="zone-sub">De costas / 3/4<br>Braço apontando ao sol</span>
+          <span class="zone-tag">layer 6 — focal</span>
+        </div>
+
+        <!-- FRUITS DECORATIVE -->
+        <div class="zone z-fruit" style="left:8%;top:18%;width:10%;height:14%;">
+          <span class="zone-label">🍌</span>
+          <span class="zone-sub" style="font-size:7px">frutas deco</span>
+        </div>
+        <div class="zone z-fruit" style="right:8%;top:22%;width:10%;height:14%;">
+          <span class="zone-label">🥭</span>
+          <span class="zone-sub" style="font-size:7px">frutas deco</span>
+        </div>
+
+        <!-- LOGO -->
+        <div class="zone z-logo" style="left:8%;right:8%;top:3%;height:22%;">
+          <span class="zone-label" style="font-family:'Press Start 2P',monospace;font-size:11px;">MONKEY CLIMBER</span>
+          <span class="zone-sub">Amarelo dourado + sombra pixel<br>Verde neon para "CLIMBER"</span>
+          <span class="zone-tag">layer 7 — topo</span>
+        </div>
+
+        <!-- SAFE ZONE indicator -->
+        <div class="z-safe zone" style="left:13%;right:13%;top:0;bottom:0;">
+          <span class="zone-label">← zona segura →<br><span style="font-size:7px;opacity:.4">elementos críticos dentro daqui</span></span>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="legend">
+      <div style="font-family:var(--mono);font-size:8px;color:var(--muted);width:100%;margin-bottom:6px;letter-spacing:.1em;">LEGENDA DE CAMADAS</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#0d1830;border:1px dashed rgba(80,120,200,0.5);"></div>Céu (fundo)</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:rgba(248,160,32,0.2);border:1px dashed rgba(248,160,32,0.5);"></div>Sol + halo</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#0d200a;border:1px dashed rgba(60,120,30,0.5);"></div>Canopy distante</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#0a1808;border:1px dashed rgba(40,90,20,0.5);"></div>Canopy próximo</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:rgba(80,40,10,0.5);border:1px dashed rgba(140,80,30,0.5);"></div>Tronco + galhos</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:rgba(200,120,80,0.2);border:2px dashed rgba(200,120,80,0.7);"></div>Macaco (focal)</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:rgba(255,214,0,0.1);border:2px dashed rgba(255,214,0,0.6);"></div>Logo</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:rgba(50,100,20,0.2);border:1px dashed rgba(100,180,40,0.4);"></div>Cipós laterais</div>
+    </div>
+
+    <table class="ann-table">
+      <tr><th>#</th><th>Zona</th><th>Descrição para o artista / IA</th><th>Tamanho ref.</th></tr>
+      <tr><td><span class="ann-num" style="background:#0d1830;border:1px solid rgba(80,120,200,0.4);color:#8ab0e8;">1</span>Céu</td><td>Ocupa ~55% superior</td><td>Degraus de cor pixel art: #080c20 → #0d1840 → #3a3870 → #c05038 → #f0a020. Sem gradiente suave — faixas horizontais de 4-6px cada. Lua crescente no canto sup. esq. com estrelas esmaecendo.</td><td>1024 × ~275 px</td></tr>
+      <tr><td><span class="ann-num" style="background:rgba(248,160,32,0.15);border:1px solid rgba(248,160,32,0.4);color:#f8c060;">2</span>Sol</td><td>Centro-horizonte</td><td>Disco branco-amarelo de ~60px com halo de raios horizontais em alpha decrescente (3 anéis). Fica exatamente na linha do horizonte — metade aparece, metade fica coberta pelas copas.</td><td>~120 × 120 px</td></tr>
+      <tr><td><span class="ann-num" style="background:#0d200a;border:1px solid rgba(60,120,30,0.4);color:#7ab840;">3</span>Canopy</td><td>Horizonte, 2 layers</td><td>Layer distante: silhuetas de copa irregulares em verde-acinzentado misturadas com névoa dourada. Layer próximo: verde escuro saturado com formas de folhagem grandes. Separação clara entre as duas.</td><td>1024 × ~160 px</td></tr>
+      <tr><td><span class="ann-num" style="background:rgba(80,40,10,0.4);border:1px solid rgba(140,80,30,0.4);color:#d09060;">4</span>Árvore</td><td>Centro-baixo</td><td>Tronco grosso saindo da base, casca com textura de degraus. Dois galhos se abrindo para os lados. Folhagem densa no topo com destaque de luz. O macaco senta no topo dessa folhagem.</td><td>~120 × 300 px</td></tr>
+      <tr><td><span class="ann-num" style="background:rgba(200,120,80,0.15);border:2px dashed rgba(200,120,80,0.7);color:#e8a878;">5</span>Macaco</td><td>Centro, acima do meio</td><td>De costas / vista 3/4. Sentado no galho, pernas para baixo. Braço direito levantado apontando para o sol nascente. Rabo enrolado visível. Expressão de conquista (não vemos o rosto, mas a postura comunica).</td><td>~60 × 80 px</td></tr>
+      <tr><td><span class="ann-num" style="background:rgba(255,214,0,0.08);border:1px solid rgba(255,214,0,0.4);color:var(--yellow);">6</span>Logo</td><td>Terço superior, centro</td><td>"MONKEY" em amarelo dourado (#ffd600) com sombra pixel 2px. "CLIMBER" em verde neon (#7fff00) ligeiramente menor. Contorno escuro em todos os caracteres. Decorações de pixel nos cantos do logo (losangos 4×4).</td><td>~400 × 80 px</td></tr>
+      <tr><td><span class="ann-num" style="background:rgba(50,100,20,0.15);border:1px solid rgba(80,150,30,0.3);color:#7ab830;">7</span>Cipós</td><td>Bordas laterais</td><td>Tiras verticais de cipó com folhas saindo nos dois lados. Emolduram sem bloquear. Deve ter variação orgânica (não completamente reto). Folhinhas a cada ~40px.</td><td>~60 × 500 px cada</td></tr>
+    </table>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       FORMAT: ITCH.IO 630 × 500
+  ════════════════════════════════════════════════ -->
+  <div class="format-panel" id="panel-itchio">
+    <div class="mockup-outer" data-label="ITCH.IO · 630 × 500 px  (mockup em 504 × 400)">
+      <div class="mockup-frame" style="width:504px;height:400px;">
+
+        <div class="zone z-sky" style="inset:0 0 48% 0;">
+          <span class="zone-label">CÉU · NASCER DO SOL</span>
+          <span class="zone-sub">Mesmo gradiente em degraus · mais vertical</span>
+          <span class="zone-tag">layer 1</span>
+        </div>
+        <div class="zone z-sun" style="left:50%;top:38%;transform:translate(-50%,-50%);width:150px;height:100px;border-radius:50%;">
+          <span class="zone-label">SOL</span>
+        </div>
+        <div class="zone z-canopy" style="left:0;right:0;bottom:30%;top:52%;">
+          <span class="zone-label">CANOPY DISTANTE</span>
+        </div>
+        <div class="zone z-canopy2" style="left:0;right:0;bottom:0;top:70%;">
+          <span class="zone-label">CANOPY PRÓXIMO</span>
+        </div>
+        <div class="zone z-vine" style="left:0;top:0;bottom:0;width:8%;">
+          <span class="zone-label" style="writing-mode:vertical-lr">CIPÓ</span>
+        </div>
+        <div class="zone z-vine" style="right:0;top:0;bottom:0;width:8%;">
+          <span class="zone-label" style="writing-mode:vertical-rl">CIPÓ</span>
+        </div>
+        <div class="zone z-tree" style="left:45%;right:44%;bottom:0;top:55%;">
+          <span class="zone-label">TRONCO</span>
+        </div>
+        <!-- Monkey larger/more central in this format -->
+        <div class="zone z-monkey" style="left:38%;right:35%;top:34%;height:26%;">
+          <span class="zone-label">🐒 MACACO</span>
+          <span class="zone-sub">Mais central<br>Mais espaço</span>
+          <span class="zone-tag">focal</span>
+        </div>
+        <div class="zone z-logo" style="left:6%;right:6%;top:2%;height:20%;">
+          <span class="zone-label" style="font-family:'Press Start 2P',monospace;font-size:9px;">MONKEY CLIMBER</span>
+          <span class="zone-tag">logo</span>
+        </div>
+        <div class="z-safe zone" style="left:0;right:0;top:0;bottom:0;border:3px solid rgba(255,214,0,0.15);">
+          <span class="zone-label" style="position:absolute;bottom:8px;font-size:7px;">formato vertical — macaco mais proeminente</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:16px;background:var(--surface);border:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.8;">
+      <strong style="font-family:var(--mono);font-size:8px;color:var(--cream);display:block;margin-bottom:8px;">DIFERENÇAS DO BANNER → ITCH.IO</strong>
+      O formato é mais vertical (630×500 vs 1024×500), então o macaco ocupa mais espaço relativo e fica mais central na composição.
+      O céu vai mais fundo proporcionalmente. As copas distantes ficam mais comprimidas.
+      O logo pode ser levemente maior em relação ao frame.
+      <strong style="color:var(--cream);">Dica:</strong> gere a partir do banner e faça crop central no sentido horizontal — normalmente funciona bem.
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════
+       FORMAT: SQUARE 512 × 512
+  ════════════════════════════════════════════════ -->
+  <div class="format-panel" id="panel-square">
+    <div class="mockup-outer" data-label="SQUARE · 512 × 512 px  (mockup em 400 × 400)">
+      <div class="mockup-frame" style="width:400px;height:400px;">
+
+        <div class="zone z-sky" style="inset:0 0 50% 0;">
+          <span class="zone-label">CÉU</span>
+          <span class="zone-sub">Proporção igual · muito dramático</span>
+        </div>
+        <div class="zone z-sun" style="left:50%;top:42%;transform:translate(-50%,-50%);width:130px;height:130px;border-radius:50%;">
+          <span class="zone-label">SOL</span>
+          <span class="zone-sub">Maior e mais dramático</span>
+        </div>
+        <div class="zone z-canopy2" style="left:0;right:0;bottom:0;top:62%;">
+          <span class="zone-label">CANOPY</span>
+        </div>
+        <div class="zone z-vine" style="left:0;top:0;bottom:0;width:10%;">
+          <span class="zone-label" style="writing-mode:vertical-lr;font-size:7px;">CIPÓ</span>
+        </div>
+        <div class="zone z-vine" style="right:0;top:0;bottom:0;width:10%;">
+          <span class="zone-label" style="writing-mode:vertical-rl;font-size:7px;">CIPÓ</span>
+        </div>
+        <!-- Monkey very prominent here -->
+        <div class="zone z-monkey" style="left:33%;right:28%;top:32%;height:32%;">
+          <span class="zone-label" style="font-size:18px;">🐒</span>
+          <span class="zone-sub">MACACO<br>protagonista total</span>
+          <span class="zone-tag">focal máximo</span>
+        </div>
+        <div class="zone z-logo" style="left:5%;right:5%;top:2%;height:18%;">
+          <span class="zone-label" style="font-family:'Press Start 2P',monospace;font-size:8px;">MONKEY<br>CLIMBER</span>
+          <span class="zone-tag">logo — 2 linhas aqui</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:16px;background:var(--surface);border:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.8;">
+      <strong style="font-family:var(--mono);font-size:8px;color:var(--cream);display:block;margin-bottom:8px;">ADAPTAÇÕES PARA O SQUARE</strong>
+      Neste formato o macaco precisa ser o elemento mais reconhecível — é o que vai aparecer como ícone e thumbnail.
+      Remova os cipós laterais se ficarem pequenos demais. O logo vai em 2 linhas (MONKEY / CLIMBER).
+      Canopy distante pode ser simplificado ou removido para dar mais respiro.
+      <strong style="color:var(--cream);">Dica:</strong> gere este formato separadamente com a instrução "close up" no prompt.
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- PROMPT SECTION -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:28px;">
+    <div>
+      <div class="prompt-label">Prompt base (Midjourney / Leonardo)</div>
+      <div class="prompt-block">pixel art game cover art, monkey sitting at top of giant jungle tree, back view 3/4 angle, one arm raised pointing at sunrise horizon, legs dangling over branch, vast tropical jungle canopy stretching below to horizon, dramatic pixel art sunrise sky with stepped color banding (dark blue to orange to golden yellow), large sun disc at horizon with radiating light, crescent moon top-left corner, jungle canopy silhouettes in mist, hanging vines framing sides, tropical fruits as small decorative elements, bold pixel text "MONKEY CLIMBER" at top in gold and lime green, 16-bit retro game art style, crisp hard pixel edges, no anti-aliasing, vibrant saturated colors, strong depth layers</div>
+    </div>
+    <div>
+      <div class="prompt-label">Parâmetros recomendados</div>
+      <div class="prompt-block" style="border-left-color:var(--yellow);color:#c8b060;">-- Midjourney --<br>
+--ar 2:1 (banner)<br>
+--ar 5:4 (itch.io)<br>
+--ar 1:1 (square)<br>
+--style raw<br>
+--stylize 200<br><br>
+-- Leonardo --<br>
+Model: Pixel Art<br>
+Guidance: 7-8<br>
+Steps: 40+<br>
+Alchemy: ON
+      </div>
+      <div class="prompt-label" style="margin-top:12px;">Prompt negativo</div>
+      <div class="prompt-neg">photorealistic, 3D render, smooth gradients, anti-aliasing, blurry, human characters, cartoon vector, flat design, dark horror, text errors, extra limbs, deformed monkey, UI elements, watermark</div>
+    </div>
+  </div>
+
+  <hr>
+
+  <div class="prompt-label">Dicas de execução</div>
+  <div class="tips">
+    <div class="tip"><strong>Gere o fundo separado</strong>Peça o fundo sem o macaco primeiro ("no characters"). Depois gere o macaco isolado ("transparent background") e componha no Aseprite ou Photoshop.</div>
+    <div class="tip"><strong>Logo sempre em cima</strong>Nunca deixe a IA gerar o logo — ela vai errar as letras. Gere a cena sem texto e adicione o logo manualmente em pixel art.</div>
+    <div class="tip"><strong>Refine por partes</strong>Sky → canopy → árvore → macaco. Cada elemento pode ser gerado e ajustado separadamente e depois composto em camadas.</div>
+    <div class="tip"><strong>Paleta consistente</strong>Use as mesmas cores do guia de arte (#ffd600 amarelo, #7fff00 verde, #c87850 macaco). Pós-processe no Aseprite para alinhar a paleta se necessário.</div>
+    <div class="tip"><strong>Escala de export</strong>Trabalhe em 256×128 (ou 128×128 para square) e exporte em 4× (1024×512). Nunca redimensione com filtro suave — use Nearest Neighbor.</div>
+    <div class="tip"><strong>Zona segura</strong>No banner, mantenha elementos críticos (logo, macaco) dentro dos 75% centrais. As lojas cortam as bordas em alguns dispositivos.</div>
+  </div>
+
+</div>
+
+<script>
+function show(fmt, btn) {
+  document.querySelectorAll('.format-panel').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  document.getElementById('panel-' + fmt).classList.add('on');
+  if (btn) btn.classList.add('on');
+}
+</script>
+</body>
+</html>

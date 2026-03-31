@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monkey Climber — Cover v2</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#04060a;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 12px;}
+.wrap{display:flex;flex-direction:column;align-items:center;gap:14px;}
+#art{image-rendering:pixelated;image-rendering:crisp-edges;width:min(640px,100vw - 24px);height:auto;}
+.controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}
+.btn{font-family:'Press Start 2P',monospace;font-size:7px;padding:7px 13px;border:1px solid rgba(127,255,0,0.22);background:rgba(30,70,20,0.1);color:rgba(127,255,0,0.55);cursor:pointer;transition:all .14s;}
+.btn:hover{border-color:#7fff00;color:#7fff00;}
+.btn.on{border-color:#ffd600;color:#ffd600;background:rgba(255,214,0,0.05);}
+.note{font-family:'Press Start 2P',monospace;font-size:6px;color:rgba(100,140,100,0.4);letter-spacing:.06em;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="art" width="192" height="256"></canvas>
+  <div class="controls">
+    <button class="btn on" onclick="go('sunrise',this)">&#127752; Nascer do sol</button>
+    <button class="btn"    onclick="go('day',this)">&#9728; Dia</button>
+    <button class="btn"    onclick="go('dusk',this)">&#127748; Entardecer</button>
+  </div>
+  <div class="note">Monkey Climber · Cover Art v2 · 192 × 256 px</div>
+</div>
+<script>
+const cv=document.getElementById('art');
+const ct=cv.getContext('2d');
+ct.imageSmoothingEnabled=false;
+const W=192,H=256;
+
+// ── PALETTES ──────────────────────────────────────────────────
+const TIMES={
+  sunrise:{
+    bands:['#04091a','#0c1438','#1c2258','#30265e','#563858','#8c4244','#be5528','#dd7414','#eea01c','#f8c438'],
+    glow:'rgba(255,210,80,', sun:'#fff8d0', moon:true,
+    c1:'#162e08',c2:'#1e3e0c',c3:'#0e2006',
+  },
+  day:{
+    bands:['#183880','#2050a0','#3068b8','#4484cc','#5898d4','#6eaadc','#84bce4','#9acaec','#b0d8f4','#c8e8fc'],
+    glow:'rgba(200,230,255,', sun:'#fffff8', moon:false,
+    c1:'#1e4a0c',c2:'#28600e',c3:'#102206',
+  },
+  dusk:{
+    bands:['#06060e','#120824','#260630','#44063a','#761430','#a83020','#ce5018','#e07818','#ee9e20','#f8c040'],
+    glow:'rgba(255,150,60,', sun:'#ffee88', moon:false,
+    c1:'#14180a',c2:'#1c2008',c3:'#080c04',
+  },
+};
+
+// ── HELPERS ───────────────────────────────────────────────────
+function p(x,y,c){const xi=x|0,yi=y|0;if(xi<0||yi<0||xi>=W||yi>=H)return;ct.fillStyle=c;ct.fillRect(xi,yi,1,1);}
+function r(x,y,w,h,c){if(x>=W||y>=H||x+w<0||y+h<0)return;ct.fillStyle=c;ct.fillRect(x|0,y|0,w|0,h|0);}
+function disc(cx,cy,rd,c){
+  ct.fillStyle=c;
+  for(let dy=-rd;dy<=rd;dy++) for(let dx=-rd;dx<=rd;dx++)
+    if(dx*dx+dy*dy<=rd*rd){const nx=cx+dx|0,ny=cy+dy|0;if(nx>=0&&ny>=0&&nx<W&&ny<H)ct.fillRect(nx,ny,1,1);}
+}
+
+// ── VINE (exact code from vine_tiles.html, normal variant) ────
+// Draws one 8×16 tile segment at scene coords (sx, sy)
+function drawVineSeg(sx,sy,type){
+  const cx=sx+3; // rope center x in scene
+  const vd='#2a4a10',vm='#3a6a18',vl='#5a9030',vh='#7ab848';
+  const bd='#4a3010',bm='#6a4a20',out='#1a0a00';
+  for(let s=0;s<16;s++){
+    const gy=sy+s; if(gy<0||gy>=H) continue;
+    const tw=(s%8<4);
+    p(cx-1,gy,out); p(cx,gy,tw?vm:bm); p(cx+1,gy,tw?vd:bd);
+    if(cx+2<W) p(cx+2,gy,out);
+    if(cx-2>=sx) p(cx-2,gy,out);
+    if(s%4===1) p(cx,gy,vh);
+    // leaves on mid tiles
+    if(type==='mid'){
+      if(s===3){p(cx-3,gy,out);p(cx-4,gy,vl);p(cx-4,gy+1,vd);}
+      if(s===11){p(cx+3,gy,out);p(cx+4,gy,vl);p(cx+4,gy+1,vd);}
+    }
+    if(type==='top'&&s===8){p(cx-3,gy,out);p(cx-4,gy,vl);}
+    if(type==='bot'&&s===4){p(cx+3,gy,out);p(cx+4,gy,vl);}
+  }
+  // top knot
+  if(type==='top'){
+    p(cx-2,sy,out);p(cx-1,sy,vd);p(cx,sy,vm);p(cx+1,sy,vd);p(cx+2,sy,out);
+    p(cx-2,sy+1,vd);p(cx+2,sy+1,vd);
+    p(cx-2,sy+2,out);p(cx+2,sy+2,out);
+  }
+  // bottom taper
+  if(type==='bot'){
+    const ty=sy+12;
+    p(cx-1,ty,out);p(cx,ty,vm);p(cx+1,ty,out);
+    p(cx,ty+1,vd);p(cx+1,ty+2,out);p(cx,ty+2,vd);p(cx,ty+3,out);
+  }
+}
+
+function drawVine(sx, yStart, yEnd){
+  const total=yEnd-yStart;
+  const tiles=Math.ceil(total/16);
+  for(let i=0;i<tiles;i++){
+    const type=i===0?'top':i===tiles-1?'bot':'mid';
+    drawVineSeg(sx, yStart+i*16, type);
+  }
+}
+
+// ── PLATFORM (exact from platform_tiles.html) ─────────────────
+function drawPlatTile(sx,sy,type,variant){
+  const out='#1a0a00';
+  const bk={d:'#3e2a1a',m:'#5c3e28',l:'#7a5438',h:'#9a7050'};
+  const ms={d:'#2a4a10',m:'#3a6a18',l:'#5a9030',h:'#7ab848'};
+  // bark body
+  for(let s=4;s<16;s++){
+    const gy=sy+s; if(gy<0||gy>=H) continue;
+    for(let tx=0;tx<16;tx++){
+      const gx=sx+tx; if(gx<0||gx>=W) continue;
+      p(gx,gy,s%5<2?bk.d:bk.m);
+    }
+    if(s===6||s===10||s===13){[0,4,8,12].forEach(tx=>{if(sx+tx<W)p(sx+tx,gy,bk.d);});}
+  }
+  // edges
+  if(type==='left'){r(sx,sy+4,1,12,out);r(sx+1,sy+4,1,11,bk.d);}
+  if(type==='right'){r(sx+15,sy+4,1,12,out);r(sx+14,sy+4,1,11,bk.d);}
+  r(sx,sy+14,16,1,bk.d); r(sx,sy+15,16,1,out);
+  // moss top
+  const rows=variant==='mossy'?[0,1,2,3]:[0,1,2];
+  rows.forEach(s=>{
+    const c=s===0?ms.l:s===1?ms.m:ms.d;
+    const x1=type==='left'?sx+2:sx, x2=type==='right'?sx+13:sx+15;
+    r(x1,sy+s,x2-x1+1,1,c);
+  });
+  const bumps=type==='left'?[4,7,10,13]:type==='right'?[2,5,8,11]:[1,4,7,10,13];
+  bumps.forEach(bx=>{if(bx<16)p(sx+bx,sy,ms.h);});
+  const x1=type==='left'?sx+2:sx, x2t=type==='right'?sx+13:sx+15;
+  r(x1,sy,x2t-x1+1,1,out);
+  if(type==='left'){for(let s=0;s<4;s++)p(sx+2,sy+s,out);}
+  if(type==='right'){for(let s=0;s<4;s++)p(sx+13,sy+s,out);}
+  if(type==='mid'){r(sx+7,sy+6,3,3,bk.d);p(sx+8,sy+7,bk.l);}
+}
+
+function drawPlat(sx,sy,tiles,variant='normal'){
+  for(let i=0;i<tiles;i++){
+    const type=i===0?'left':i===tiles-1?'right':'mid';
+    drawPlatTile(sx+i*16,sy,type,variant);
+  }
+}
+
+// ── MONKEY SPRITE (exact from monkey_sprite.html) ─────────────
+const K={
+  out:'#1a0a00',fur:'#c87850',furH:'#d9966a',furD:'#8b3a1a',
+  bel:'#e8a878',eye:'#f5f0e0',pup:'#1a0a00',nos:'#8b3818',
+  vin:'#4a7820',vinH:'#6aaa40',vinD:'#2a4a10'
+};
+function spPx(sc,x,y,w,h,c){sc.fillStyle=c;sc.fillRect(x|0,y|0,w|0,h|0);}
+function spDisc(sc,cx,cy,rd,c){
+  sc.fillStyle=c;
+  for(let dy=-rd;dy<=rd;dy++) for(let dx=-rd;dx<=rd;dx++)
+    if(dx*dx+dy*dy<=rd*rd) sc.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+}
+
+function drawSprite(sc, pose){
+  sc.clearRect(0,0,32,32);
+  let hx=16,hy=11,bx=16,by=22;
+  const climb=pose==='c1'||pose==='c2';
+  if(climb){hx=19;bx=19;}
+  // vine
+  if(climb){
+    for(let y=0;y<32;y++){
+      spPx(sc,10,y,1,1,y%4===0?K.vinD:K.vin);
+      spPx(sc,11,y,1,1,K.vin);spPx(sc,12,y,1,1,K.vin);
+      spPx(sc,13,y,1,1,y%4===2?K.vinH:K.vin);
+    }
+    spPx(sc,7,5,4,2,K.vin);spPx(sc,8,6,2,1,K.vinH);
+    spPx(sc,14,16,4,2,K.vin);spPx(sc,14,17,2,1,K.vinH);
+  }
+  // tail
+  if(!climb){
+    [[bx+6,by-1],[bx+7,by-2],[bx+8,by-3],[bx+8,by-5],[bx+7,by-6],[bx+6,by-6],[bx+6,by-5]]
+      .forEach(([tx,ty])=>{spPx(sc,tx,ty,2,1,K.out);spPx(sc,tx,ty,1,1,K.fur);});
+  }
+  // body
+  spDisc(sc,bx,by,6,K.out);spDisc(sc,bx,by,5,K.fur);spDisc(sc,bx,by+1,3,K.bel);
+  // legs
+  if(climb){
+    spPx(sc,9,by+4,5,5,K.out);spPx(sc,10,by+4,3,4,K.fur);spPx(sc,10,by+8,3,1,K.out);
+    spPx(sc,15,by+4,5,5,K.out);spPx(sc,16,by+4,3,4,K.fur);spPx(sc,16,by+8,3,1,K.out);
+  } else {
+    spPx(sc,bx-5,by+4,1,6,K.out);spPx(sc,bx-2,by+4,1,6,K.out);
+    spPx(sc,bx-4,by+4,2,5,K.fur);spPx(sc,bx-4,by+9,2,1,K.out);
+    spPx(sc,bx+1,by+4,1,6,K.out);spPx(sc,bx+4,by+4,1,6,K.out);
+    spPx(sc,bx+2,by+4,2,5,K.fur);spPx(sc,bx+2,by+9,2,1,K.out);
+  }
+  // arms
+  if(pose==='c1'){
+    spPx(sc,9,hy-1,9,4,K.out);spPx(sc,10,hy,7,2,K.fur);
+    spPx(sc,9,by-1,9,4,K.out);spPx(sc,10,by,7,2,K.fur);
+  } else if(pose==='c2'){
+    spPx(sc,9,hy+3,9,4,K.out);spPx(sc,10,hy+4,7,2,K.fur);
+    spPx(sc,9,by-4,9,4,K.out);spPx(sc,10,by-3,7,2,K.fur);
+  } else {
+    spPx(sc,bx-8,by-2,1,8,K.out);spPx(sc,bx-5,by-2,1,8,K.out);
+    spPx(sc,bx-7,by-2,2,7,K.fur);
+    spPx(sc,bx+4,by-2,1,8,K.out);spPx(sc,bx+7,by-2,1,8,K.out);
+    spPx(sc,bx+5,by-2,2,7,K.fur);
+  }
+  // head ears eyes
+  spDisc(sc,hx-7,hy,3,K.out);spDisc(sc,hx-7,hy,2,K.fur);spDisc(sc,hx-7,hy,1,K.bel);
+  spDisc(sc,hx+7,hy,3,K.out);spDisc(sc,hx+7,hy,2,K.fur);spDisc(sc,hx+7,hy,1,K.bel);
+  spDisc(sc,hx,hy,7,K.out);spDisc(sc,hx,hy,6,K.fur);
+  spDisc(sc,hx,hy+3,3,K.bel);
+  const ex1=hx-4,ex2=hx+4,ey=hy-1;
+  spDisc(sc,ex1,ey,3,K.out);spDisc(sc,ex1,ey,2,K.eye);spDisc(sc,ex1,ey,1,K.pup);
+  spPx(sc,ex1-1,ey-2,1,1,K.eye);
+  spDisc(sc,ex2,ey,3,K.out);spDisc(sc,ex2,ey,2,K.eye);spDisc(sc,ex2,ey,1,K.pup);
+  spPx(sc,ex2-1,ey-2,1,1,K.eye);
+  spPx(sc,hx-1,hy+2,2,1,K.nos);spPx(sc,hx-2,hy-4,2,1,K.furH);
+}
+
+// ── MAIN DRAW ──────────────────────────────────────────────────
+function draw(tk){
+  const T=TIMES[tk];
+  ct.clearRect(0,0,W,H);
+  const HZ=120, SX=W/2|0, SY=HZ;
+
+  // SKY
+  const bh=Math.ceil(HZ/T.bands.length);
+  T.bands.forEach((c,i)=>{ct.fillStyle=c;ct.fillRect(0,i*bh,W,bh+2);});
+
+  // MOON + STARS
+  if(T.moon){
+    [[14,7],[40,5],[68,10],[108,4],[148,7],[175,4],[22,20],[88,15],[155,9]].forEach(([x,y])=>{
+      if(y<HZ-25){p(x,y,'#c4d4f8');p(x+1,y,'#e0ecff');}
+    });
+    disc(24,20,8,'#cce0f8');disc(29,17,7,'#0c1438');
+  }
+
+  // SUN
+  [52,40,28,18].forEach((rad,i)=>{
+    const a=[0.06,0.11,0.19,0.28][i];
+    ct.fillStyle=T.glow+a+')';
+    for(let dy=-rad;dy<=rad;dy++) for(let dx=-rad;dx<=rad;dx++)
+      if(dx*dx+dy*dy<=rad*rad&&SY+dy>=0&&SY+dy<H) ct.fillRect(SX+dx,SY+dy,1,1);
+  });
+  disc(SX,SY,17,tk==='sunrise'?'#f8e058':'#fffce8');
+  disc(SX,SY,13,T.sun);disc(SX,SY,9,'#ffffff');
+
+  // MIST
+  for(let my=HZ-10;my<HZ+8;my++){
+    const a=Math.max(0,0.20-Math.abs(my-HZ)*0.022);
+    ct.fillStyle=T.glow+a+')';ct.fillRect(0,my,W,1);
+  }
+
+  // DISTANT CANOPY
+  for(let x=0;x<W;x++){
+    const h=9+Math.round(Math.sin(x/18)*4+Math.sin(x/7)*2);
+    for(let y=HZ-h;y<HZ+1;y++){ct.fillStyle=y<HZ-h+3?T.c1+'bb':T.c1;ct.fillRect(x,y,1,1);}
+  }
+  for(let x=0;x<W;x++){
+    const h=17+Math.round(Math.sin(x/11)*6+Math.sin(x/5)*3+Math.cos(x/8)*2);
+    for(let y=HZ-h;y<HZ+2;y++){ct.fillStyle=y<HZ-h+4?T.c2:T.c3;ct.fillRect(x,y,1,1);}
+  }
+
+  // GROUND
+  ct.fillStyle=T.c3;ct.fillRect(0,HZ,W,H-HZ);
+  for(let x=0;x<W;x++){
+    const b=Math.round(Math.sin(x/14)*2);
+    p(x,HZ+b,'#1a0a00');ct.fillStyle=T.c2;ct.fillRect(x,HZ+b+1,1,2);
+  }
+  // grass tufts
+  [[18,HZ-1],[50,HZ-2],[100,HZ-1],[145,HZ-2],[178,HZ-1]].forEach(([x,y])=>{
+    p(x,y,T.c2);p(x+1,y-1,T.c2);p(x+2,y,T.c2);
+  });
+
+  // ── PLATFORMS ────────────────────────────────────────────────
+  // Using exact platform tile code
+  drawPlat(8,   218, 3, 'mossy');   // bottom left
+  drawPlat(110, 198, 3, 'normal');  // bottom right
+  drawPlat(16,  170, 3, 'normal');  // mid left
+  drawPlat(100, 148, 3, 'mossy');   // mid right (near monkey)
+
+  // ── SIDE VINES (decorative framing) ──────────────────────────
+  drawVine(8,  8, H-10);   // left side
+  drawVine(176, 8, H-10);  // right side
+
+  // ── CENTER VINE (monkey holds this one) ──────────────────────
+  // Vine at sx=74. Center of vine = 74+3 = 77.
+  // Sprite vine at col 10-13, center=11.5. At 4× = 46px from sprite left.
+  // spX + 46 = 77 → spX = 31.
+  const VINE_X = 74;
+  drawVine(VINE_X, 8, H-8);
+
+  // ── MONKEY (4× — sprite vine aligns with scene vine) ─────────
+  const SCALE = 4;
+  const sp = document.createElement('canvas'); sp.width=32; sp.height=32;
+  const sc = sp.getContext('2d'); sc.imageSmoothingEnabled=false;
+  drawSprite(sc, 'c1');
+
+  // spX: sprite vine center (11.5 * 4 = 46) should match scene vine center (VINE_X + 3)
+  const spX = (VINE_X + 3) - 46;  // = 31
+  // spY: place monkey so body is at mid-scene (~y=155)
+  // body in sprite at y=22, at 4× = 88px from sprite top
+  // target body y = 150 → spY = 150 - 88 = 62
+  const spY = 62;
+
+  ct.imageSmoothingEnabled=false;
+  ct.drawImage(sp, spX, spY, 32*SCALE, 32*SCALE);
+
+  // ── BIRDS ─────────────────────────────────────────────────────
+  [[52,34],[59,29],[67,34],[148,26],[155,21],[163,26]].forEach(([x,y])=>{
+    if(y<HZ){p(x,y,'#0c1830');p(x+1,y-1,'#0c1830');p(x+2,y,'#0c1830');}
+  });
+
+  // ── ARCHED TITLE ─────────────────────────────────────────────
+  const TITLE='MONKEY CLIMBER';
+  const ARC_R=84, ARC_DEG=114, ARC_RAD=ARC_DEG*Math.PI/180;
+  const startA=-Math.PI/2-ARC_RAD/2;
+  const stepA=ARC_RAD/(TITLE.length-1);
+  ct.save();
+  ct.font="bold 7px 'Press Start 2P'";
+  ct.textAlign='center';ct.textBaseline='alphabetic';
+  for(let i=0;i<TITLE.length;i++){
+    if(TITLE[i]===' ') continue;
+    const angle=startA+i*stepA;
+    const cx=SX+ARC_R*Math.cos(angle), cy=SY+ARC_R*Math.sin(angle);
+    ct.save();ct.translate(cx,cy);ct.rotate(angle+Math.PI/2);
+    ct.fillStyle='#1a0a00';ct.fillText(TITLE[i],1,1);
+    ct.fillStyle=i<=5?'#ffd600':'#7fff00';
+    ct.fillText(TITLE[i],0,0);
+    ct.restore();
+  }
+  ct.restore();
+
+  // ── VIGNETTE ─────────────────────────────────────────────────
+  const vg=ct.createRadialGradient(W/2,H*0.48,W*0.1,W/2,H*0.48,W*0.72);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,0.44)');
+  ct.fillStyle=vg;ct.fillRect(0,0,W,H);
+}
+
+function go(t,btn){
+  document.querySelectorAll('.btn').forEach(b=>b.classList.remove('on'));
+  if(btn)btn.classList.add('on');
+  document.fonts.ready.then(()=>draw(t));
+}
+document.fonts.ready.then(()=>draw('sunrise'));
+</script>
+</body>
+</html>
