@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Banana Sketches v2</title>
+<title>Banana Sketches — Ângulos de Relógio</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 *{box-sizing:border-box;margin:0;padding:0;}
 html,body{background:#0a100a;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:32px 16px 60px;}
-h1{font-family:'Press Start 2P',monospace;font-size:11px;color:#ffd600;margin-bottom:6px;text-shadow:2px 2px 0 #3a1a00;}
-.sub{font-family:'Press Start 2P',monospace;font-size:7px;color:#6a9a6a;margin-bottom:10px;letter-spacing:.06em;}
-.tech{font-family:'Press Start 2P',monospace;font-size:6px;color:#3a6a3a;margin-bottom:32px;letter-spacing:.05em;line-height:2;}
-.grid{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;max-width:900px;}
+h1{font-family:'Press Start 2P',monospace;font-size:10px;color:#ffd600;margin-bottom:8px;text-shadow:2px 2px 0 #3a1a00;}
+.sub{font-family:'Press Start 2P',monospace;font-size:6px;color:#5a8a5a;margin-bottom:32px;letter-spacing:.06em;line-height:2.2;text-align:center;}
+.group-label{font-family:'Press Start 2P',monospace;font-size:7px;color:#7fff00;letter-spacing:.1em;margin-bottom:20px;width:100%;max-width:700px;padding-left:4px;}
+.grid{display:flex;gap:32px;justify-content:center;flex-wrap:wrap;max-width:700px;margin-bottom:40px;}
 .cell{display:flex;flex-direction:column;align-items:center;gap:10px;}
 .cell canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#162d16;border-radius:6px;border:1px solid rgba(76,175,80,0.2);}
 .label{font-family:'Press Start 2P',monospace;font-size:7px;color:#ffd600;text-align:center;line-height:1.8;}
@@ -19,186 +19,152 @@ h1{font-family:'Press Start 2P',monospace;font-size:11px;color:#ffd600;margin-bo
 </style>
 </head>
 <body>
-<h1>BANANA SKETCHES v2</h1>
-<p class="sub">Técnica de crescente — dois discos sobrepostos</p>
-<p class="tech">Como a lua da capa: disco amarelo + disco de recorte = forma em C</p>
+<h1>BANANA — ÂNGULOS DE RELÓGIO</h1>
+<p class="sub">
+  Técnica crescente · abertura da ponta segue o ponteiro<br>
+  A abertura do C aponta para a hora indicada
+</p>
 
-<div class="grid" id="grid"></div>
+<div id="root"></div>
 
 <script>
 const SCALE=8;
+const root=document.getElementById('root');
 
-function make(label,sublabel,drawFn){
-  const cell=document.createElement('div'); cell.className='cell';
-  const cv=document.createElement('canvas'); cv.width=16; cv.height=16;
-  cv.style.width=(16*SCALE)+'px'; cv.style.height=(16*SCALE)+'px';
-  const ct=cv.getContext('2d'); ct.imageSmoothingEnabled=false;
+function makeGroup(title){
+  const gl=document.createElement('div');gl.className='group-label';gl.textContent=title;
+  root.appendChild(gl);
+  const g=document.createElement('div');g.className='grid';root.appendChild(g);
+  return g;
+}
+
+function make(container, label, sublabel, drawFn){
+  const cell=document.createElement('div');cell.className='cell';
+  const cv=document.createElement('canvas');cv.width=16;cv.height=16;
+  cv.style.width=(16*SCALE)+'px';cv.style.height=(16*SCALE)+'px';
+  const ct=cv.getContext('2d');ct.imageSmoothingEnabled=false;
   drawFn(ct);
-  const lbl=document.createElement('div'); lbl.className='label'; lbl.textContent=label;
-  const sub=document.createElement('div'); sub.className='sublabel'; sub.textContent=sublabel;
-  cell.appendChild(cv); cell.appendChild(lbl); cell.appendChild(sub);
-  document.getElementById('grid').appendChild(cell);
+  const lbl=document.createElement('div');lbl.className='label';lbl.textContent=label;
+  const sub=document.createElement('div');sub.className='sublabel';sub.textContent=sublabel;
+  cell.appendChild(cv);cell.appendChild(lbl);cell.appendChild(sub);
+  container.appendChild(cell);
 }
 
-// disc helpers — draw on a tmp canvas then composite onto main
-function disc(ct,cx,cy,r,c){
-  ct.fillStyle=c;
-  for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
-    if(dx*dx+dy*dy<=r*r){
-      const nx=cx+dx|0,ny=cy+dy|0;
-      if(nx>=0&&ny>=0&&nx<16&&ny<16) ct.fillRect(nx,ny,1,1);
-    }
-}
-// ring outline around a disc
-function ring(ct,cx,cy,r,c){
-  ct.fillStyle=c;
-  for(let dy=-(r+1);dy<=r+1;dy++) for(let dx=-(r+1);dx<=r+1;dx++){
-    const d2=dx*dx+dy*dy;
-    if(d2<=(r+1)*(r+1)&&d2>r*r){
-      const nx=cx+dx|0,ny=cy+dy|0;
-      if(nx>=0&&ny>=0&&nx<16&&ny<16) ct.fillRect(nx,ny,1,1);
-    }
+// ── CORE CRESCENT DRAW ─────────────────────────────────────
+// cx,cy = outer disc center
+// r     = outer disc radius
+// ox,oy = cutout disc offset from center (defines opening direction)
+// cr    = cutout radius
+// angle = rotation for shading (radians, direction of OPENING)
+function crescent(ct, cx, cy, r, ox, oy, cr, stemX, stemY, stemAngle){
+  const OUT='#1a0a00', Y2='#ffd600', Y1='#fff060', Y3='#e6b800', Y4='#c89800', ST='#7a5c00';
+  const BG='#162d16';
+
+  function disc(dcx,dcy,dr,c){
+    for(let dy=-dr;dy<=dr;dy++) for(let dx=-dr;dx<=dr;dx++)
+      if(dx*dx+dy*dy<=dr*dr){
+        const nx=dcx+dx|0,ny=dcy+dy|0;
+        if(nx>=0&&ny>=0&&nx<16&&ny<16) ct.fillStyle=c,ct.fillRect(nx,ny,1,1);
+      }
   }
-}
-
-const BG='#162d16'; // background color used as "eraser"
-const OUT='#1a0a00';
-const Y1='#fff060', Y2='#ffd600', Y3='#e6b800', Y4='#c89800', ST='#7a5c00';
-
-// ── A: 1 banana, C aberta para direita, pequena ────────────
-make('A — 1 banana','C aberta · pequena',ct=>{
-  // outer disc
-  disc(ct,8,8,6,Y2);
-  // cutout disc shifted right — creates C opening right
-  disc(ct,10,8,5,BG);
-  // outline
-  ring(ct,8,8,6,OUT);
-  // fix cutout edge outline
-  for(let y=3;y<=13;y++){
-    if(ct.getImageData(9,y,1,1).data[0]>100) // if pixel exists
-    { /* keep */ }
-  }
-  // re-draw cutout clean
-  disc(ct,10,8,5,BG);
-  ring(ct,8,8,6,OUT);
-  disc(ct,10,8,5,BG);
-  // shading on inner curve
-  for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){
-    if(dx*dx+dy*dy<=16&&dx*dx+dy*dy>=9){
-      const nx=(8+dx)|0,ny=(8+dy)|0;
-      if(nx<16&&ny<16&&nx>=0&&ny>=0){
-        const d=ct.getImageData(nx,ny,1,1).data;
-        if(d[0]>200&&d[1]>180) ct.fillStyle=Y3,ct.fillRect(nx,ny,1,1);
+  function ring(rcx,rcy,rr2,c){
+    for(let dy=-(rr2+1);dy<=rr2+1;dy++) for(let dx=-(rr2+1);dx<=rr2+1;dx++){
+      const d2=dx*dx+dy*dy;
+      if(d2<=(rr2+1)*(rr2+1)&&d2>rr2*rr2){
+        const nx=rcx+dx|0,ny=rcy+dy|0;
+        if(nx>=0&&ny>=0&&nx<16&&ny<16) ct.fillStyle=c,ct.fillRect(nx,ny,1,1);
       }
     }
   }
-  // stem top
-  disc(ct,7,2,1,OUT);disc(ct,7,2,1,ST);
-  disc(ct,8,2,1,OUT);
-});
 
-// ── B: 1 banana, C mais fechada (curvatura maior) ──────────
-make('B — 1 banana','C fechada · curvatura+',ct=>{
-  disc(ct,8,8,6,Y2);
-  disc(ct,11,8,5,BG); // shifted more right = more closed C
-  ring(ct,8,8,6,OUT);
-  disc(ct,11,8,5,BG);
-  // highlight outer arc
-  for(let dy=-5;dy<=5;dy++) for(let dx=-5;dx<=5;dx++){
+  ct.clearRect(0,0,16,16);
+  disc(cx,cy,r,Y2);           // 1. outer yellow disc
+  disc(cx+ox,cy+oy,cr,BG);   // 2. cutout
+  ring(cx,cy,r,OUT);          // 3. outline
+  disc(cx+ox,cy+oy,cr,BG);   // 4. re-cut to clean outline inside gap
+
+  // shading: pixels on the OPENING side (same direction as offset)
+  const olen=Math.sqrt(ox*ox+oy*oy);
+  const onx=ox/olen, ony=oy/olen; // normalised opening direction
+
+  for(let dy=-(r+1);dy<=r+1;dy++) for(let dx=-(r+1);dx<=r+1;dx++){
     const d2=dx*dx+dy*dy;
-    if(d2>=20&&d2<=25&&dx<-1){
-      const nx=(8+dx)|0,ny=(8+dy)|0;
-      if(nx>=0&&ny>=0&&nx<16&&ny<16) ct.fillStyle=Y1,ct.fillRect(nx,ny,1,1);
+    if(d2>=Math.pow(r-3,2)&&d2<=r*r){ // ring near edge
+      const nx=cx+dx|0,ny=cy+dy|0;
+      if(nx<0||ny<0||nx>=16||ny>=16) continue;
+      const dot=dx*onx+dy*ony; // dot with opening direction
+      if(dot>1){ // inner concave arc (same side as cutout)
+        ct.fillStyle=dot>2.5?Y4:Y3;ct.fillRect(nx,ny,1,1);
+      } else if(dot<-1){ // outer convex arc (opposite side)
+        ct.fillStyle=dot<-2.5?Y1:Y2;ct.fillRect(nx,ny,1,1);
+      }
     }
   }
-  disc(ct,7,2,1,ST);disc(ct,7,2,1,OUT);
-});
+  // re-cut outline pixels that got overwritten
+  disc(cx+ox,cy+oy,cr,BG);
+  ring(cx,cy,r,OUT);
+  disc(cx+ox,cy+oy,cr,BG);
 
-// ── C: 1 banana, C rotacionada 45° (diagonal) ─────────────
-make('C — 1 banana','C diagonal ↗',ct=>{
-  disc(ct,8,9,6,Y2);
-  disc(ct,11,6,5,BG); // cut from top-right = diagonal C
-  ring(ct,8,9,6,OUT);
-  disc(ct,11,6,5,BG);
-  // shading bottom-right inner
-  [[10,11],[11,10],[10,10],[9,12],[11,11]].forEach(([x,y])=>{
-    if(x>=0&&y>=0&&x<16&&y<16) ct.fillStyle=Y3,ct.fillRect(x,y,1,1);
-  });
-  // highlight top-left outer
-  [[3,8],[3,9],[4,7],[3,10]].forEach(([x,y])=>{
-    if(x>=0&&y>=0&&x<16&&y<16) ct.fillStyle=Y1,ct.fillRect(x,y,1,1);
-  });
-  // stem tip-right
-  ct.fillStyle=ST;ct.fillRect(13,3,1,1);ct.fillRect(13,4,1,1);
-  ct.fillStyle=OUT;ct.fillRect(14,3,1,1);ct.fillRect(13,2,1,1);
-});
-
-// ── D: 1 banana, C grande e fina (mais realista) ───────────
-make('D — 1 banana','C grande · fina',ct=>{
-  disc(ct,8,8,7,Y2); // bigger outer
-  disc(ct,10,8,6,BG); // cut — thin crescent
-  ring(ct,8,8,7,OUT);
-  disc(ct,10,8,6,BG);
-  // shading inner thin strip
-  for(let dy=-5;dy<=5;dy++){
-    const nx=(9+Math.round(dy*0.1))|0, ny=(8+dy)|0;
-    if(nx>=0&&ny>=0&&nx<16&&ny<16) ct.fillStyle=Y3,ct.fillRect(nx,ny,1,1);
-  }
-  // highlight outer
-  for(let dy=-5;dy<=5;dy++){
-    const nx=(3)|0, ny=(8+dy)|0;
-    if(nx>=0&&ny>=0&&nx<16&&ny<16) ct.fillStyle=Y1,ct.fillRect(nx,ny,1,1);
-  }
   // stem
-  ct.fillStyle=ST;ct.fillRect(8,1,2,2);ct.fillStyle=OUT;ct.fillRect(8,0,2,1);
-});
+  ct.fillStyle=OUT;ct.fillRect(stemX-1,stemY-1,3,1);
+  ct.fillStyle=ST; ct.fillRect(stemX,  stemY,  2,2);
+  ct.fillStyle=OUT;ct.fillRect(stemX,  stemY-1,2,1);
+}
 
-// ── E: 2 bananas, paralelas (uma atrás da outra) ───────────
-make('E — 2 bananas','paralelas',ct=>{
-  // banana de trás — deslocada 2px para cima e esquerda, mais escura
-  disc(ct,6,7,5,Y4);
-  disc(ct,8,7,4,BG);
-  ring(ct,6,7,5,OUT);
-  disc(ct,8,7,4,BG);
+// ── CLOCK ANGLE → OFFSET ─────────────────────────────────
+// hour (0-12) → unit vector in screen coords
+function clockVec(h){ const a=(h/12)*2*Math.PI-Math.PI/2; return [Math.cos(a),Math.sin(a)]; }
 
-  // banana da frente — mais baixa e à direita, mais brilhante
-  disc(ct,9,10,5,Y2);
-  disc(ct,11,10,4,BG);
-  ring(ct,9,10,5,OUT);
-  disc(ct,11,10,4,BG);
+// Opening direction for each option (= cutout offset direction):
+// 11→5  : opening faces 2h   = (sin60°, -cos60°) ≈ (0.87, -0.5)
+// 10→4  : opening faces 1h   = (sin30°, -cos30°) ≈ (0.5, -0.87)
+// mirror 11→5 (1→7): opening faces 10h ≈ (-0.87, -0.5)
+// mirror 10→4 (2→8): opening faces 11h ≈ (-0.5, -0.87)
 
-  // highlight frente
-  ct.fillStyle=Y1; ct.fillRect(6,9,1,1); ct.fillRect(6,10,1,1); ct.fillRect(7,8,1,1);
+const D=3; // cutout offset distance
 
-  // stem central ligando as duas
-  ct.fillStyle=OUT; ct.fillRect(7,3,3,1); ct.fillRect(8,2,1,1);
-  ct.fillStyle=ST;  ct.fillRect(7,4,1,2); ct.fillRect(9,4,1,2); ct.fillRect(8,3,1,1);
-});
+// GROUP 1
+const g1=makeGroup('11h → 5h  e  10h → 4h');
 
-// ── F: 2 bananas, cacho em V (abertas) ────────────────────
-make('F — 2 bananas','cacho em V',ct=>{
-  // stem central
-  ct.fillStyle=OUT; ct.fillRect(7,1,3,1);
-  ct.fillStyle=ST;  ct.fillRect(7,2,1,2); ct.fillRect(9,2,1,2); ct.fillRect(8,1,1,1);
+// A: 11→5, opening at 2h (upper-right)
+{
+  const [nx,ny]=clockVec(2);
+  const ox=Math.round(nx*D), oy=Math.round(ny*D);
+  // stem near 11h tip: opposite of 5h = upper-left of crescent
+  make(g1,'A — 11h → 5h','abre para 2h ↗',ct=>{
+    crescent(ct,8,9,6,ox,oy,5, 4,3, 0);
+  });
+}
 
-  // banana esquerda — C abrindo para direita, inclinada para baixo-esquerda
-  disc(ct,5,10,5,Y3);
-  disc(ct,8,8,5,BG);
-  ring(ct,5,10,5,OUT);
-  disc(ct,8,8,5,BG);
-  // highlight
-  ct.fillStyle=Y1; ct.fillRect(2,9,1,1); ct.fillRect(2,10,1,1);
+// B: 10→4, opening at 1h (more upper-right)
+{
+  const [nx,ny]=clockVec(1);
+  const ox=Math.round(nx*D), oy=Math.round(ny*D);
+  make(g1,'B — 10h → 4h','abre para 1h ↗↑',ct=>{
+    crescent(ct,9,9,6,ox,oy,5, 5,2, 0);
+  });
+}
 
-  // banana direita — espelho, inclinada para baixo-direita
-  disc(ct,11,10,5,Y2);
-  disc(ct,8,8,5,BG);
-  ring(ct,11,10,5,OUT);
-  disc(ct,8,8,5,BG);
-  // highlight
-  ct.fillStyle=Y1; ct.fillRect(14,9,1,1); ct.fillRect(14,10,1,1);
-  // shading interior
-  ct.fillStyle=Y4; ct.fillRect(11,13,1,1); ct.fillRect(12,12,1,1);
-});
+// GROUP 2
+const g2=makeGroup('Espelhadas  (1h → 7h  e  2h → 8h)');
+
+// C: mirror of A (1→7), opening at 10h (upper-left)
+{
+  const [nx,ny]=clockVec(10);
+  const ox=Math.round(nx*D), oy=Math.round(ny*D);
+  make(g2,'C — 1h → 7h','abre para 10h ↖',ct=>{
+    crescent(ct,8,9,6,ox,oy,5, 10,3, 0);
+  });
+}
+
+// D: mirror of B (2→8), opening at 11h (more upper-left)
+{
+  const [nx,ny]=clockVec(11);
+  const ox=Math.round(nx*D), oy=Math.round(ny*D);
+  make(g2,'D — 2h → 8h','abre para 11h ↖↑',ct=>{
+    crescent(ct,7,9,6,ox,oy,5, 11,2, 0);
+  });
+}
 </script>
 </body>
 </html>
