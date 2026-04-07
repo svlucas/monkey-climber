@@ -12,8 +12,8 @@
   --fn:'Courier New',monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
-body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:20px 16px 60px;}
-.container{max-width:980px;margin:0 auto;}
+body{background:var(--bg);color:var(--cream);font-family:var(--fn);padding:16px 12px 40px;}
+.container{max-width:980px;margin:0 auto;width:100%;}
 h1{font-family:'Press Start 2P',monospace;font-size:clamp(11px,2vw,16px);color:var(--yellow);
    text-shadow:2px 2px 0 #3a1a00;margin-bottom:4px;line-height:1.6;}
 .subtitle{color:var(--muted);font-size:12px;margin-bottom:28px;}
@@ -29,6 +29,15 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
 .tab.on{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,0,0.06);}
 
 .viewer-layout{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;}
+#phoneScaler{transition:transform .15s;transform-origin:top left;}
+.right-side{flex:1;min-width:220px;}
+@media(max-width:600px){
+  .viewer-layout{justify-content:center;}
+  .right-side{display:none;}
+  .tabs{gap:4px;}
+  .tab{font-size:6px;padding:5px 8px;}
+  h1{font-size:10px;}
+}
 
 /* PHONE */
 .phone-frame{width:300px;flex-shrink:0;background:#111;border-radius:24px;
@@ -160,11 +169,13 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
     <button class="tab" onclick="showScreen('config',this)">&#9881; Configurações</button>
     <button class="tab" onclick="showScreen('achievements',this)">&#11088; Conquistas</button>
     <button class="tab" onclick="showScreen('credits',this)">&#128203; Créditos</button>
+    <button class="tab" onclick="showScreen('stats',this)">&#128202; Estatísticas</button>
   </div>
 
   <div class="viewer-layout">
 
     <!-- PHONE FRAME -->
+    <div id="phoneScaler" style="display:inline-block;">
     <div class="phone-frame">
       <div class="phone-screen">
 
@@ -173,23 +184,24 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
           <div class="jungle-bg">
             <canvas id="bgCanvas" width="300" height="533" style="position:absolute;inset:0;"></canvas>
             <!-- Logo -->
-            <div style="position:absolute;top:32px;left:0;right:0;text-align:center;">
+            <div style="position:absolute;top:18px;left:0;right:0;text-align:center;">
               <canvas id="logoCanvas" width="260" height="76" style="width:260px;height:76px;image-rendering:pixelated;display:inline-block;"></canvas>
             </div>
             <!-- Interactive monkey stage -->
-            <div style="position:absolute;top:140px;left:0;right:0;">
+            <div style="position:absolute;top:108px;left:0;right:0;">
               <div class="monkey-stage" id="monkeyStage">
-                <canvas id="monkeyCanvas" width="300" height="180" style="position:absolute;inset:0;image-rendering:pixelated;"></canvas>
+                <canvas id="monkeyCanvas" width="300" height="190" style="position:absolute;inset:0;image-rendering:pixelated;"></canvas>
                 <div class="stage-floor"></div>
                 <div class="key-hint">&#8592; &#8593; &#8594; para mover</div>
               </div>
             </div>
             <!-- Buttons -->
-            <div style="position:absolute;bottom:28px;left:20px;right:20px;display:flex;flex-direction:column;gap:7px;">
-              <button class="btn-wood green" style="font-size:9px;">&#9654; JOGAR</button>
-              <button class="btn-wood">&#9881; CONFIGURAÇÕES</button>
-              <button class="btn-wood">&#11088; CONQUISTAS</button>
-              <button class="btn-wood small ghost">CRÉDITOS</button>
+            <div style="position:absolute;top:310px;left:20px;right:20px;display:flex;flex-direction:column;gap:7px;">
+              <button class="btn-wood green" style="font-size:9px;" data-i18n="menu.play">&#9654; JOGAR</button>
+              <button class="btn-wood" data-i18n="menu.settings">&#9881; CONFIGURAÇÕES</button>
+              <button class="btn-wood" data-i18n="menu.achievements">&#11088; CONQUISTAS</button>
+              <button class="btn-wood" data-i18n="menu.stats">&#128202; ESTATÍSTICAS</button>
+              <button class="btn-wood small ghost" data-i18n="menu.credits">CRÉDITOS</button>
               <div style="text-align:center;margin-top:2px;">
                 <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#3a6a18;">v1.0.0</span>
               </div>
@@ -283,7 +295,7 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   <button class="btn-wood green">&#9654; CONTINUAR</button>
                   <button class="btn-wood">&#8635; REINICIAR</button>
-                  <button class="btn-wood">&#9881; CONFIGURAÇÕES</button>
+                  <button class="btn-wood" data-i18n="menu.settings">&#9881; CONFIGURAÇÕES</button>
                   <div class="wood-sep"></div>
                   <button class="btn-wood small ghost">&#8592; MENU</button>
                 </div>
@@ -356,7 +368,7 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
                 <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
                 <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
                 <div class="panel-title" style="font-size:9px;color:var(--yellow);margin-bottom:6px;">CONQUISTAS</div>
-                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#5a9a30;text-align:center;margin-bottom:10px;">3 / 6 DESBLOQUEADAS</div>
+                
                 <div style="flex:1;overflow-y:auto;" id="achList"></div>
                 <div class="wood-sep" style="margin:8px 0;"></div>
                 <button class="btn-wood small">&#8592; VOLTAR</button>
@@ -413,8 +425,68 @@ hr{border:none;border-top:1px solid var(--border);margin:28px 0;}
           </div>
         </div>
 
+        <!-- ══ ESTATÍSTICAS ══ -->
+        <div class="screen" id="screen-stats">
+          <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
+            <canvas id="bgCanvas7" width="300" height="533" style="position:absolute;inset:0;"></canvas>
+            <div style="position:absolute;inset:0;background:rgba(0,0,0,0.48);"></div>
+            <div style="position:relative;z-index:2;width:268px;max-height:510px;">
+              <div class="wood-panel" style="padding:14px 14px 12px;">
+                <canvas class="leaf-tl" width="20" height="20" style="position:absolute;top:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-tr" width="20" height="20" style="position:absolute;top:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+                <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+                <div class="panel-title" style="font-size:8px;color:var(--yellow);margin-bottom:10px;" data-i18n="stats.title">ESTATÍSTICAS</div>
+                <div class="wood-sep" style="margin-bottom:10px;"></div>
+                <!-- ALTURA -->
+                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;margin-bottom:7px;" data-i18n="stats.height">ALTURA</div>
+                <div style="background:rgba(62,42,26,0.5);border:1px solid #3e2a1a;padding:8px 10px;margin-bottom:8px;">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                    <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="stats.maxHeight">&#8679; MÁX. ALCANÇADA</span>
+                    <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#ffd600;">580 m</span>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;">
+                    <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="stats.totalHeight">&#8645; TOTAL ESCALADO</span>
+                    <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#a8d54f;">12.340 m</span>
+                  </div>
+                </div>
+                <div class="wood-sep" style="margin-bottom:10px;"></div>
+                <!-- FRUTAS -->
+                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;margin-bottom:7px;" data-i18n="stats.fruits">FRUTAS COLETADAS</div>
+                <div style="background:rgba(62,42,26,0.5);border:1px solid #3e2a1a;padding:8px 10px;margin-bottom:8px;">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                    <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#ffd600;" data-i18n="stats.total">TOTAL</span>
+                    <span style="font-family:'Press Start 2P',monospace;font-size:8px;color:#ffd600;">4.820</span>
+                  </div>
+                  <div class="wood-sep" style="margin-bottom:6px;"></div>
+                  <div style="display:flex;flex-direction:column;gap:5px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statBanana" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="fruit.banana">Banana</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">2.140</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statManga" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="fruit.manga">Manga</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">1.080</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statAbacaxi" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="fruit.abacaxi">Abacaxi</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">740</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statPitanga" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="fruit.pitanga">Pitanga</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">520</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statJabu" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="fruit.jabuticaba">Jabuticaba</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">340</span></div>
+                  </div>
+                </div>
+                <div class="wood-sep" style="margin-bottom:10px;"></div>
+                <!-- POWER-UPS -->
+                <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;margin-bottom:7px;" data-i18n="stats.powerups">POWER-UPS COLETADOS</div>
+                <div style="background:rgba(62,42,26,0.5);border:1px solid #3e2a1a;padding:8px 10px;margin-bottom:10px;">
+                  <div style="display:flex;flex-direction:column;gap:5px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statPux2" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="pu.x2">Dobro</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">184</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statPuJump" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="pu.jump">Pulo Duplo</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">96</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statPuVine" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="pu.vine">Chicote</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">42</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><div style="display:flex;align-items:center;gap:5px;"><canvas id="statPuSlow" width="16" height="16" style="width:20px;height:20px;image-rendering:pixelated;"></canvas><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;" data-i18n="pu.slow">Slow Time</span></div><span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;">28</span></div>
+                  </div>
+                </div>
+                <button class="btn-wood small" data-i18n="btn.back">&#8592; VOLTAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
     </div>
+    </div><!-- end scaler -->
 
     <!-- RIGHT SIDE -->
     <div class="right-side">
@@ -711,27 +783,112 @@ gameLoop();
 
 // ── ACHIEVEMENTS ─────────────────────────────────────────────
 const ACHIEVEMENTS=[
-  {icon:'🐒',name:'PRIMEIRO SALTO',desc:'Complete sua primeira partida',stars:3,prog:100,unlocked:true},
-  {icon:'🍌',name:'COLETOR',desc:'Colete 50 frutas numa partida',stars:2,prog:100,unlocked:true},
-  {icon:'🌱',name:'ESCALADOR',desc:'Suba 100m de cipó sem cair',stars:3,prog:100,unlocked:true},
-  {icon:'⚡',name:'PODER!',desc:'Use os 4 power-ups em 1 partida',stars:1,prog:60,unlocked:false},
-  {icon:'🌿',name:'SEM PARAR',desc:'Jogue por 5 minutos seguidos',stars:0,prog:40,unlocked:false},
-  {icon:'🏆',name:'LENDÁRIO',desc:'Alcance 500m de altura',stars:0,prog:25,unlocked:false},
+  {icon:'🦒',name:'PESCOÇO DE GIRAFA',desc:'Alcance 6m em uma partida',cat:'altura',stars:3,prog:100,unlocked:true},
+  {icon:'🌴',name:'COPA DA SELVA',desc:'Alcance 15m em uma partida',cat:'altura',stars:3,prog:100,unlocked:true},
+  {icon:'✝️',name:'CRISTO REDENTOR',desc:'Alcance 38m em uma partida',cat:'altura',stars:3,prog:100,unlocked:true},
+  {icon:'🗼',name:'TORRE EIFFEL',desc:'Alcance 330m em uma partida',cat:'altura',stars:2,prog:80,unlocked:false},
+  {icon:'🏢',name:'EMPIRE STATE',desc:'Alcance 443m em uma partida',cat:'altura',stars:1,prog:55,unlocked:false},
+  {icon:'🕌',name:'BURJ KHALIFA',desc:'Alcance 828m em uma partida',cat:'altura',stars:0,prog:30,unlocked:false},
+  {icon:'✈️',name:'ALTITUDE DE CRUZEIRO',desc:'Acumule 10.000m no total',cat:'altura',stars:2,prog:100,unlocked:true},
+  {icon:'🌤️',name:'ESTRATOSFERA',desc:'Acumule 50.000m no total',cat:'altura',stars:1,prog:62,unlocked:false},
+  {icon:'🚀',name:'LINHA DE KÁRMÁN',desc:'Acumule 100.000m no total',cat:'altura',stars:0,prog:31,unlocked:false},
+  {icon:'🌙',name:'TOQUE A LUA',desc:'Acumule 384.400 km no total',cat:'altura',stars:0,prog:8,unlocked:false},
+  {icon:'☀️',name:'TOQUE O SOL',desc:'Acumule 150.000.000 km no total',cat:'altura',stars:0,prog:2,unlocked:false},
+  {icon:'🔴',name:'ATÉ MARTE',desc:'Acumule 225.000.000 km no total',cat:'altura',stars:0,prog:1,unlocked:false},
+  {icon:'🪐',name:'ATÉ JÚPITER',desc:'Acumule 628.000.000 km no total',cat:'altura',stars:0,prog:0,unlocked:false},
+  {icon:'🍌',name:'PRIMEIRA BANANA',desc:'Colete a primeira fruta do jogo',cat:'frutas',stars:3,prog:100,unlocked:true},
+  {icon:'🍌',name:'FÃ DE BANANA',desc:'Colete 500 bananas no total',cat:'frutas',stars:3,prog:100,unlocked:true},
+  {icon:'🍌',name:'BANANÍACO',desc:'Colete 5.000 bananas no total',cat:'frutas',stars:1,prog:48,unlocked:false},
+  {icon:'🥭',name:'AMANTE DE MANGA',desc:'Colete 250 mangas no total',cat:'frutas',stars:2,prog:100,unlocked:true},
+  {icon:'🍍',name:'REI DO ABACAXI',desc:'Colete 250 abacaxis no total',cat:'frutas',stars:2,prog:74,unlocked:false},
+  {icon:'🔴',name:'CAÇADOR DE PITANGAS',desc:'Colete 500 pitangas no total',cat:'frutas',stars:1,prog:52,unlocked:false},
+  {icon:'🟣',name:'GOSTO REFINADO',desc:'Colete 100 jabuticabas no total',cat:'frutas',stars:1,prog:40,unlocked:false},
+  {icon:'🌈',name:'COLECIONADOR',desc:'Colete os 5 tipos em uma partida',cat:'frutas',stars:2,prog:100,unlocked:true},
+  {icon:'🍽️',name:'APETITE DE MACACO',desc:'Colete 50 frutas em uma partida',cat:'frutas',stars:3,prog:100,unlocked:true},
+  {icon:'💰',name:'REI DA COLHEITA',desc:'Colete 100 frutas em uma partida',cat:'frutas',stars:1,prog:65,unlocked:false},
+  {icon:'⚡',name:'PRIMEIRO PODER',desc:'Use um power-up pela primeira vez',cat:'power',stars:3,prog:100,unlocked:true},
+  {icon:'🔄',name:'COMBO!',desc:'Use 3 power-ups diferentes em uma partida',cat:'power',stars:2,prog:100,unlocked:true},
+  {icon:'💫',name:'COLECIONADOR DE PODERES',desc:'Use os 4 power-ups em uma partida',cat:'power',stars:1,prog:70,unlocked:false},
+  {icon:'⏱️',name:'TEMPO PARADO',desc:'Use Slow Time 50 vezes no total',cat:'power',stars:1,prog:44,unlocked:false},
+  {icon:'🌱',name:'CIPÓ MESTRE',desc:'Use o Chicote 30 vezes no total',cat:'power',stars:2,prog:100,unlocked:true},
+  {icon:'✌️',name:'VOANDO ALTO',desc:'Use Pulo Duplo 100 vezes no total',cat:'power',stars:1,prog:58,unlocked:false},
+  {icon:'💛',name:'COLETOR GULOSO',desc:'Ative Dobro de Frutas 75 vezes no total',cat:'power',stars:0,prog:35,unlocked:false},
+  {icon:'🔋',name:'VICIADO EM PODER',desc:'Colete 500 power-ups no total',cat:'power',stars:0,prog:22,unlocked:false},
+  {icon:'🏃',name:'REFLEXOS RÁPIDOS',desc:'Escape de 10 cipós secos antes de quebrarem',cat:'cipos',stars:2,prog:100,unlocked:true},
+  {icon:'💀',name:'VIVENDO NO LIMITE',desc:'Quebre 25 cipós secos sem morrer',cat:'cipos',stars:1,prog:48,unlocked:false},
+  {icon:'🌿',name:'CIPÓLOGO',desc:'Escale 1.000m de cipó no total',cat:'cipos',stars:3,prog:100,unlocked:true},
+  {icon:'🧗',name:'ESCALADOR NATO',desc:'Escale 10.000m de cipó no total',cat:'cipos',stars:2,prog:78,unlocked:false},
+  {icon:'🕸️',name:'HOMEM-ARANHA',desc:'Escale 50.000m de cipó no total',cat:'cipos',stars:0,prog:16,unlocked:false},
+  {icon:'🚀',name:'VELOCISTA',desc:'Alcance 50m em menos de 30 segundos',cat:'estilo',stars:2,prog:100,unlocked:true},
+  {icon:'💨',name:'TURBO',desc:'Alcance 200m em menos de 2 minutos',cat:'estilo',stars:1,prog:55,unlocked:false},
+  {icon:'🧘',name:'PACIENTE',desc:'Fique 10 segundos parado no mesmo cipó',cat:'estilo',stars:3,prog:100,unlocked:true},
+  {icon:'🔥',name:'EM CHAMAS',desc:'Colete 10 frutas seguidas sem tocar o chão',cat:'estilo',stars:1,prog:60,unlocked:false},
+  {icon:'⚡',name:'COMBO X2',desc:'Colete 5 frutas durante Dobro de Frutas ativo',cat:'estilo',stars:2,prog:100,unlocked:true},
+  {icon:'🐢',name:'DEVAGAR E SEMPRE',desc:'Jogue por 5 minutos em uma única partida',cat:'estilo',stars:1,prog:72,unlocked:false},
+  {icon:'🐣',name:'BEM-VINDO À SELVA',desc:'Complete sua primeira partida',cat:'sessao',stars:3,prog:100,unlocked:true},
+  {icon:'🔁',name:'DE VOLTA!',desc:'Jogue em 3 dias consecutivos',cat:'sessao',stars:3,prog:100,unlocked:true},
+  {icon:'📆',name:'FIEL',desc:'Jogue em 7 dias consecutivos',cat:'sessao',stars:2,prog:57,unlocked:false},
+  {icon:'🕐',name:'MARATONISTA',desc:'Acumule 1 hora de jogo',cat:'sessao',stars:3,prog:100,unlocked:true},
+  {icon:'⏰',name:'DEDICADO',desc:'Acumule 10 horas de jogo',cat:'sessao',stars:1,prog:38,unlocked:false},
+  {icon:'🔁',name:'OBSTINADO',desc:'Jogue 50 partidas no total',cat:'sessao',stars:2,prog:84,unlocked:false},
+  {icon:'💯',name:'CENTENÁRIO',desc:'Jogue 100 partidas no total',cat:'sessao',stars:0,prog:42,unlocked:false},
+  {icon:'📈',name:'SUPERAÇÃO',desc:'Bata seu recorde de altura 10 vezes',cat:'sessao',stars:2,prog:100,unlocked:true},
+  {icon:'💪',name:'DESAFIO ACEITO',desc:'Complete uma partida no modo Clássico',cat:'dific',stars:3,prog:100,unlocked:true},
+  {icon:'🏅',name:'VETERANO',desc:'Alcance 200m no modo Clássico',cat:'dific',stars:2,prog:90,unlocked:false},
+  {icon:'🏆',name:'ELITE',desc:'Alcance 500m no modo Clássico',cat:'dific',stars:0,prog:40,unlocked:false},
+  {icon:'🔥',name:'SEM MISERICÓRDIA',desc:'Complete uma partida no modo Hardcore',cat:'dific',stars:1,prog:100,unlocked:true},
+  {icon:'💀',name:'SOBREVIVENTE',desc:'Alcance 100m no modo Hardcore',cat:'dific',stars:0,prog:55,unlocked:false},
+  {icon:'👹',name:'MESTRE DA SELVA',desc:'Alcance 500m no modo Hardcore',cat:'dific',stars:0,prog:10,unlocked:false},
+  {icon:'🙈',name:'OPS...',desc:'Caia nos primeiros 5 segundos',cat:'secret',stars:3,prog:100,unlocked:true},
+  {icon:'🌙',name:'CORUJA',desc:'Jogue entre meia-noite e 4h da manhã',cat:'secret',stars:2,prog:100,unlocked:true},
+  {icon:'☀️',name:'MADRUGADOR',desc:'Jogue antes das 6h da manhã',cat:'secret',stars:1,prog:100,unlocked:true},
+  {icon:'🤙',name:'FÃ NÚMERO 1',desc:'Abra o jogo 100 vezes',cat:'secret',stars:0,prog:67,unlocked:false},
+  {icon:'🍌',name:'BANANA DOURADA',desc:'Colete banana durante Dobro de Frutas 50 vezes',cat:'secret',stars:0,prog:24,unlocked:false},
+  {icon:'👀',name:'CURIOSO',desc:'Visite todas as telas do menu em uma sessão',cat:'secret',stars:1,prog:100,unlocked:true},
+  {icon:'🕹️',name:'OLD SCHOOL',desc:'Jogue 10 partidas seguidas sem sair',cat:'secret',stars:0,prog:30,unlocked:false},
+  {icon:'🐒',name:'LENDA DA SELVA',desc:'Desbloqueie 50 outras conquistas',cat:'secret',stars:0,prog:42,unlocked:false},
 ];
-(function(){
+function buildAch(filterCat){
+  filterCat=filterCat||'all';
   const list=document.getElementById('achList');
-  ACHIEVEMENTS.forEach(a=>{
+  list.innerHTML='';
+  const filtered=filterCat==='all'?ACHIEVEMENTS:ACHIEVEMENTS.filter(a=>a.cat===filterCat);
+  const unlocked=filtered.filter(a=>a.unlocked).length;
+  // counter
+  const summary=document.createElement('div');
+  summary.style.cssText="font-family:'Press Start 2P',monospace;font-size:6px;color:#5a9a30;text-align:center;margin-bottom:7px;";
+  summary.textContent=unlocked+' / '+filtered.length+' DESBLOQUEADAS';
+  list.appendChild(summary);
+  // filter chips
+  const cats=[
+    {k:'all',l:'Todas'},{k:'altura',l:'Altura'},{k:'frutas',l:'Frutas'},
+    {k:'power',l:'Power'},{k:'cipos',l:'Cipós'},{k:'estilo',l:'Estilo'},
+    {k:'sessao',l:'Sessão'},{k:'dific',l:'Dific.'},{k:'secret',l:'Secret'},
+  ];
+  const chipRow=document.createElement('div');
+  chipRow.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px;';
+  cats.forEach(function(c){
+    const chip=document.createElement('div');
+    const on=c.k===filterCat;
+    chip.style.cssText="font-family:'Press Start 2P',monospace;font-size:5px;padding:3px 5px;cursor:pointer;border:1px solid "+(on?'#ffd600':'#3e2a1a')+";background:"+(on?'rgba(255,214,0,0.1)':'rgba(62,42,26,0.4)')+";color:"+(on?'#ffd600':'#9a7050')+";";
+    chip.textContent=c.l;
+    chip.onclick=function(){buildAch(c.k);};
+    chipRow.appendChild(chip);
+  });
+  list.appendChild(chipRow);
+  // items
+  filtered.forEach(function(a){
     const el=document.createElement('div');
     el.className='ach-item'+(a.unlocked?'':' locked');
-    const stars=Array.from({length:3},(_,i)=>`<div class="star${i<a.stars?' on':''}"></div>`).join('');
+    const stars=Array.from({length:3},function(_,i){return '<div class="star'+(i<a.stars?' on':'')+'"></div>';}).join('');
     const prog=a.unlocked?'':`<div class="ach-prog"><div class="ach-prog-fill" style="width:${a.prog}%"></div></div>`;
-    el.innerHTML=`<div class="ach-icon">${a.unlocked?a.icon:'?'}</div>
-      <div class="ach-info"><div class="ach-name">${a.name}</div>
-      <div class="ach-desc">${a.desc}</div>
-      <div class="ach-stars">${stars}</div>${prog}</div>`;
+    el.innerHTML='<div class="ach-icon">'+(a.unlocked?a.icon:'?')+'</div><div class="ach-info"><div class="ach-name">'+a.name+'</div><div class="ach-desc">'+a.desc+'</div><div class="ach-stars">'+stars+'</div>'+prog+'</div>';
     list.appendChild(el);
   });
-})();
+}
+buildAch();
+
+
 
 // ── DIFFICULTY TOGGLE ─────────────────────────────────────────
 const DIFF_DESC={
@@ -801,6 +958,16 @@ const SCREENS={
       {t:'NOTIFICAÇÃO',p:'Popup no canto inferior da tela ao desbloquear (não bloqueie a gameplay). Nome + ícone + som de fanfarra.'},
     ]
   },
+  stats:{
+    title:'Estatísticas',interactive:false,
+    prompt:'game statistics wood panel UI, pixel art, wooden frame panel with stat rows, small fruit icons next to each row, height and collectibles sections with dividers, dark wood tones, aged texture, retro game stats screen, crisp pixels',
+    guide:[
+      {t:'PERSISTÊNCIA',p:'Salve todos os contadores em localStorage. Atualize após cada partida — nunca zere sem confirmação do jogador.'},
+      {t:'ÍCONES DE FRUTA',p:'Use os sprites de 16×16px já criados escalados em 1.25× ao lado do nome de cada fruta. Consistência visual.'},
+      {t:'ALTURA TOTAL',p:'Soma de todos os metros escalados em todas as partidas. Motiva o jogador a continuar mesmo sem bater recordes.'},
+      {t:'ACESSO',p:'Disponível no menu de conquistas ou como item separado no menu principal. Não precisa estar na tela de pause.'},
+    ]
+  },
   credits:{
     title:'Créditos',interactive:false,
     prompt:'game credits wood panel UI, pixel art, compact wooden frame with section dividers, aged wood texture, leaf decorations on corners, brown and green tones, clean readable layout, retro game credits screen, crisp pixels',
@@ -828,7 +995,7 @@ function showScreen(id,btn){
 }
 
 // ── INIT ─────────────────────────────────────────────────────
-['bgCanvas','bgCanvas2','bgCanvas3','bgCanvas4','bgCanvas5','bgCanvas6'].forEach(id=>{
+['bgCanvas','bgCanvas2','bgCanvas3','bgCanvas4','bgCanvas5','bgCanvas6','bgCanvas7'].forEach(id=>{
   const cv=document.getElementById(id);if(cv)drawBg(cv);
 });
 drawLogo(document.getElementById('logoCanvas'),1);
@@ -849,7 +1016,7 @@ document.querySelectorAll('.sw-item').forEach(el=>{
 
 // Firefly flicker
 setInterval(()=>{
-  ['bgCanvas','bgCanvas2','bgCanvas3','bgCanvas4','bgCanvas5','bgCanvas6'].forEach(id=>{
+  ['bgCanvas','bgCanvas2','bgCanvas3','bgCanvas4','bgCanvas5','bgCanvas6','bgCanvas7'].forEach(id=>{
     const cv=document.getElementById(id);if(!cv)return;
     const ct=cv.getContext('2d');
     [[60,215],[120,190],[200,220],[240,200]].forEach(([fx,fy])=>{
@@ -860,6 +1027,116 @@ setInterval(()=>{
 },800);
 
 showScreen('menu');
+
+// ── STATS SCREEN — draw fruit + powerup icons ─────────────
+(function(){
+  // fruit icons (same draw functions from fruit section)
+  function spDisc(ct,cx,cy,r,c){
+    ct.fillStyle=c;
+    for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+      if(dx*dx+dy*dy<=r*r) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+  }
+  function p(ct,x,y,c){if(x>=0&&y>=0&&x<16&&y<16){ct.fillStyle=c;ct.fillRect(x,y,1,1);}}
+
+  // BANANA — crescent B style
+  function drawBanana(ct){
+    const BG='transparent';
+    function bdisc(dcx,dcy,dr,c){
+      for(let dy=-dr;dy<=dr;dy++) for(let dx=-dr;dx<=dr;dx++)
+        if(dx*dx+dy*dy<=dr*dr){const nx=dcx+dx|0,ny=dcy+dy|0;if(nx>=0&&ny>=0&&nx<16&&ny<16)ct.fillStyle=c,ct.fillRect(nx,ny,1,1);}
+    }
+    function bring(rcx,rcy,rr,c){
+      for(let dy=-(rr+1);dy<=rr+1;dy++) for(let dx=-(rr+1);dx<=rr+1;dx++){
+        const d2=dx*dx+dy*dy;
+        if(d2<=(rr+1)*(rr+1)&&d2>rr*rr){const nx=rcx+dx|0,ny=rcy+dy|0;if(nx>=0&&ny>=0&&nx<16&&ny<16)ct.fillStyle=c,ct.fillRect(nx,ny,1,1);}
+      }
+    }
+    const cx=9,cy=9,r=6,ox=1,oy=-3,cr=5;
+    bdisc(cx,cy,r,'#ffd600');
+    for(let dy=-cr;dy<=cr;dy++) for(let dx=-cr;dx<=cr;dx++)
+      if(dx*dx+dy*dy<=cr*cr){const nx=cx+ox+dx|0,ny=cy+oy+dy|0;if(nx>=0&&ny>=0&&nx<16&&ny<16)ct.clearRect(nx,ny,1,1);}
+    bring(cx,cy,r,'#1a0a00');
+    for(let dy=-cr;dy<=cr;dy++) for(let dx=-cr;dx<=cr;dx++)
+      if(dx*dx+dy*dy<=cr*cr){const nx=cx+ox+dx|0,ny=cy+oy+dy|0;if(nx>=0&&ny>=0&&nx<16&&ny<16)ct.clearRect(nx,ny,1,1);}
+    ct.fillStyle='#1a0a00';ct.fillRect(4,0,3,1);ct.fillStyle='#7a5c00';ct.fillRect(5,1,2,2);ct.fillStyle='#1a0a00';ct.fillRect(5,0,2,1);
+  }
+
+  // MANGA
+  function drawManga(ct){
+    [[4,3],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,3],[12,4],[12,5],[12,6],[12,7],[11,8],[10,9],[9,10],[8,11],[7,11],[6,10],[5,9],[4,8],[3,7],[3,6],[3,5],[3,4]].forEach(([x,y])=>p(ct,x,y,'#1a0a00'));
+    [[5,3],[6,3],[7,3],[8,3],[9,3],[10,3],[4,4],[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[11,4],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[5,8],[6,8],[7,8],[8,8],[9,8],[10,8],[6,9],[7,9],[8,9],[9,9],[7,10],[8,10]].forEach(([x,y])=>p(ct,x,y,'#ff8c00'));
+    [[9,4],[10,4],[11,4],[10,5],[11,5],[10,6],[11,6],[9,7],[10,7]].forEach(([x,y])=>p(ct,x,y,'#e66000'));
+    [[5,5],[6,5],[5,6],[6,6],[5,7],[6,7]].forEach(([x,y])=>p(ct,x,y,'#ffd600'));
+    p(ct,6,4,'#ffe080');p(ct,7,4,'#ffe080');
+    p(ct,7,1,'#3a6a18');p(ct,8,1,'#3a6a18');p(ct,7,2,'#1a0a00');p(ct,8,2,'#1a0a00');
+  }
+
+  // ABACAXI
+  function drawAbacaxi(ct){
+    [[7,1],[8,1],[6,2],[7,2],[8,2],[9,2],[5,3],[6,3],[8,3],[9,3],[10,3]].forEach(([x,y])=>p(ct,x,y,'#5a9030'));
+    [[7,0],[8,0],[6,1],[9,1],[5,2],[10,2],[4,3],[11,3]].forEach(([x,y])=>p(ct,x,y,'#1a0a00'));
+    [[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[5,8],[6,8],[7,8],[8,8],[9,8],[10,8],[6,9],[7,9],[8,9],[9,9]].forEach(([x,y])=>p(ct,x,y,'#e6a800'));
+    [[6,5],[8,5],[10,5],[5,6],[7,6],[9,6],[11,6],[6,7],[8,7],[10,7],[7,8],[9,8]].forEach(([x,y])=>p(ct,x,y,'#c88000'));
+    [[7,5],[9,5],[6,6],[8,6],[10,6],[7,7],[9,7],[8,8]].forEach(([x,y])=>p(ct,x,y,'#ffd600'));
+    [[4,4],[3,5],[3,6],[3,7],[4,8],[5,9],[6,10],[7,10],[8,10],[9,10],[10,9],[11,8],[12,7],[12,6],[12,5],[11,4]].forEach(([x,y])=>p(ct,x,y,'#1a0a00'));
+  }
+
+  // PITANGA
+  function drawPitanga(ct){
+    [[4,4],[3,5],[3,6],[3,7],[4,8],[5,9],[6,10],[7,10],[8,10],[9,10],[10,9],[11,8],[12,7],[12,6],[12,5],[11,4]].forEach(([x,y])=>p(ct,x,y,'#1a0a00'));
+    [[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[5,8],[6,8],[7,8],[8,8],[9,8],[10,8],[6,9],[7,9],[8,9],[9,9]].forEach(([x,y])=>p(ct,x,y,'#e02020'));
+    [[5,5],[5,6],[5,7],[5,8],[7,4],[7,5],[7,6],[7,7],[7,8],[9,4],[9,5],[9,6],[9,7],[9,8],[11,5],[11,6],[11,7]].forEach(([x,y])=>p(ct,x,y,'#c00000'));
+    p(ct,6,5,'#ff9090');p(ct,6,6,'#ff6060');
+    ct.fillStyle='#1a0a00';ct.fillRect(7,1,2,2);ct.fillStyle='#4a3010';ct.fillRect(7,2,2,1);ct.fillStyle='#5a9030';ct.fillRect(9,2,2,1);
+  }
+
+  // JABUTICABA
+  function drawJabu(ct){
+    spDisc(ct,5,8,3,'#5a2a6a');spDisc(ct,5,8,2,'#3a1a4a');p(ct,4,7,'#8a4a9a');p(ct,5,7,'#8a4a9a');p(ct,4,8,'#c090d0');
+    spDisc(ct,11,9,3,'#5a2a6a');spDisc(ct,11,9,2,'#3a1a4a');p(ct,10,8,'#8a4a9a');p(ct,11,8,'#8a4a9a');p(ct,10,9,'#c090d0');
+    spDisc(ct,8,11,3,'#5a2a6a');spDisc(ct,8,11,2,'#3a1a4a');p(ct,7,10,'#8a4a9a');p(ct,8,10,'#8a4a9a');p(ct,7,11,'#ffffff');
+    ct.fillStyle='#5c3e28';ct.fillRect(7,2,2,4);ct.fillStyle='#3e2a1a';ct.fillRect(5,4,2,1);ct.fillStyle='#3e2a1a';ct.fillRect(9,5,2,1);
+  }
+
+  // POWERUPS
+  function drawX2(ct){
+    spDisc(ct,8,8,7,'#1a0a00');spDisc(ct,8,8,6,'#c87800');spDisc(ct,8,8,5,'#ffd600');spDisc(ct,8,8,4,'#ffe840');
+    p(ct,3,6,'#a85000');p(ct,5,6,'#a85000');p(ct,4,7,'#a85000');p(ct,3,8,'#a85000');p(ct,5,8,'#a85000');
+    p(ct,7,6,'#a85000');p(ct,8,6,'#a85000');p(ct,9,6,'#a85000');p(ct,9,7,'#a85000');p(ct,7,8,'#a85000');p(ct,8,8,'#a85000');p(ct,9,8,'#a85000');p(ct,7,9,'#a85000');p(ct,7,10,'#a85000');p(ct,8,10,'#a85000');p(ct,9,10,'#a85000');
+  }
+  function drawJump2(ct){
+    spDisc(ct,8,9,7,'#1a0a00');spDisc(ct,8,9,6,'#1a5008');spDisc(ct,8,9,5,'#2a8010');spDisc(ct,8,9,4,'#50c820');
+    p(ct,8,3,'#c8ff80');p(ct,7,4,'#a0ff50');p(ct,9,5,'#a0ff50');
+    const mk='#0a2a04';
+    spDisc(ct,8,7,2,mk);
+    p(ct,7,9,mk);p(ct,8,9,mk);p(ct,9,9,mk);p(ct,5,8,mk);p(ct,6,8,mk);p(ct,10,8,mk);p(ct,11,8,mk);
+    p(ct,6,10,mk);p(ct,7,10,mk);p(ct,9,10,mk);p(ct,10,10,mk);p(ct,5,11,mk);p(ct,11,11,mk);
+    p(ct,8,12,'#1a5008');p(ct,7,13,'#1a5008');p(ct,9,13,'#1a5008');
+  }
+  function drawVineW(ct){
+    spDisc(ct,8,8,7,'#1a0a00');spDisc(ct,8,8,6,'#0a2a20');spDisc(ct,8,8,5,'#103828');spDisc(ct,8,8,4,'#1a5038');
+    const vc='#7fff00',vd='#40c000',vl='#c8ff60';
+    [[8,3],[9,3],[10,4],[11,5],[11,6],[11,7],[10,8]].forEach(([x,y])=>p(ct,x,y,vc));
+    [[9,9],[8,9],[7,9],[6,8],[6,7],[6,6],[7,5],[8,5]].forEach(([x,y])=>p(ct,x,y,vd));
+    [[9,6],[9,7],[8,7],[7,7],[7,6]].forEach(([x,y])=>p(ct,x,y,vl));
+    p(ct,11,11,'#ffd600');p(ct,12,11,'#ffd600');p(ct,13,10,'#ffd600');p(ct,13,11,'#ffd600');p(ct,13,12,'#ffd600');p(ct,12,12,'#ffd600');p(ct,12,13,'#ffd600');p(ct,11,12,'#ffd600');
+  }
+  function drawSlow(ct){
+    spDisc(ct,8,8,7,'#1a0a00');spDisc(ct,8,8,6,'#101840');spDisc(ct,8,8,5,'#1a2870');spDisc(ct,8,8,4,'#2040a0');spDisc(ct,8,8,3,'#3060c0');
+    [[8,5],[9,5],[10,6],[11,7],[11,8],[11,9],[10,10],[9,11],[8,11],[7,11],[6,10],[5,9],[5,8],[5,7],[6,6],[7,5]].forEach(([x,y])=>p(ct,x,y,'#c0d8ff'));
+    p(ct,8,8,'#ffffff');p(ct,7,7,'#ffffff');p(ct,6,6,'#ffffff');p(ct,8,7,'#e0f0ff');p(ct,8,6,'#e0f0ff');p(ct,8,5,'#e0f0ff');
+  }
+
+  const fruitMap=[
+    ['statBanana',drawBanana],['statManga',drawManga],['statAbacaxi',drawAbacaxi],
+    ['statPitanga',drawPitanga],['statJabu',drawJabu],
+    ['statPux2',drawX2],['statPuJump',drawJump2],['statPuVine',drawVineW],['statPuSlow',drawSlow],
+  ];
+  fruitMap.forEach(([id,fn])=>{
+    const cv=document.getElementById(id);
+    if(cv) fn(cv.getContext('2d'));
+  });
+})();
 </script>
 </body>
 </html>
