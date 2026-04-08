@@ -320,10 +320,12 @@ class GameScene extends Phaser.Scene {
     this.graceFrames = 60;
 
     // ── Seção bônus ──────────────────────────────────────────────────────
-    // Thresholds: ao coletar 50, 150, 300, 500, 750, 1100... frutas
-    this.bonusThresholds = [50, 150, 300, 500, 750, 1100, 1550, 2100];
-    this.nextBonusIdx    = 0;   // índice do próximo threshold
-    this.bonusArrow      = null; // seta indicadora na tela
+    this.bonusThresholds  = [50, 150, 300, 500, 750, 1100, 1550, 2100];
+    this.nextBonusIdx     = 0;
+    this.bonusPlatform    = null;  // plataforma bônus ativa
+    this.bonusPlatLabel   = null;  // label sobre a plataforma
+    this.bonusReturnPlatY = null;  // Y da plataforma normal no mesmo nível
+    this.bonusReturnPlatX = null;  // X da plataforma normal
 
     // ── Câmera: posiciona já na base do mundo para evitar bug do 1º frame ──
     this.highestCamY = WORLD_H - GAME_H;
@@ -404,7 +406,7 @@ class GameScene extends Phaser.Scene {
     if (isSlow) {
       this.scrollSpeed = this.scrollSpeedBase; // congela no valor inicial
     } else {
-      this.scrollSpeed = Math.min(this.scrollSpeed + delta * 1.5, this.scrollSpeedMax);
+      this.scrollSpeed = Math.min(this.scrollSpeed + delta * 1.1, this.scrollSpeedMax);
     }
 
     // A câmera deve acompanhar o jogador (se ele subir) e rolar para cima sozinha
@@ -441,11 +443,12 @@ class GameScene extends Phaser.Scene {
       return;
     }
 
-    // ── 4b. Entrada na seção bônus: sai pela lateral ────────────────────
-    if (this.bonusArrow && this.graceFrames <= 0) {
-      const offLeft  = this.player.x < -20;
-      const offRight = this.player.x > GAME_W + 20;
-      if (offLeft || offRight) {
+    // ── 4b. Entrada na seção bônus: pousa na plataforma bônus ─────────
+    if (this.bonusPlatform && this.bonusPlatform.active && this.graceFrames <= 0) {
+      const pb = this.player.body;
+      if (pb.blocked.down &&
+          Math.abs(this.player.x - this.bonusPlatform.x) < 60 &&
+          Math.abs(this.player.y - this.bonusPlatform.y) < 28) {
         this.enterBonus();
         return;
       }
@@ -453,7 +456,11 @@ class GameScene extends Phaser.Scene {
 
     // ── 5. Remove plataformas/cipós abaixo da tela ─────────────────────
     const limiteY = this.cameras.main.scrollY + GAME_H + 150;
-    this.platforms.children.each(p => { if (p.y > limiteY)       p.destroy(); });
+    this.platforms.children.each(p => {
+      // Não destroi a plataforma bônus pelo scroll — só ao entrar no bônus
+      if (p.isBonus) return;
+      if (p.y > limiteY) p.destroy();
+    });
     this.vines.children.each(v     => { if (v.y > limiteY + 100) v.destroy(); });
     this.fruits.children.each(f    => { if (f.y > limiteY)        f.destroy(); });
     this.powerups.children.each(p   => { if (p.y > limiteY)        p.destroy(); });
@@ -505,12 +512,16 @@ class GameScene extends Phaser.Scene {
     const speed = 160;
 
     // Detecta se o macaco está sobre plataforma com musgo
+    // Usa getBounds() para cobrir a largura real da plataforma
     this.onMoss = false;
     if (this.player.body.blocked.down) {
+      const pb = this.player.getBounds();
       this.platforms.children.each(p => {
-        if (p.isMoss && p.active &&
-            Math.abs(this.player.x - p.x) < 55 &&
-            Math.abs(this.player.y - p.y) < 24) {
+        if (!p.isMoss || !p.active) return;
+        const tb = p.getBounds();
+        // Jogador está acima da plataforma e seus pés se sobrepõem horizontalmente
+        if (pb.right > tb.left && pb.left < tb.right &&
+            pb.bottom >= tb.top - 4 && pb.bottom <= tb.bottom + 10) {
           this.onMoss = true;
         }
       });
@@ -539,12 +550,33 @@ class GameScene extends Phaser.Scene {
       this.player.setGravityY(0);
 
       if (this.onMoss) {
-        // Musgo: aplica velocidade mas desliza ao soltar (não para instantâneo)
-        if      (goLeft)  { this.player.setVelocityX(-speed); this.player.setFlipX(true);  }
-        else if (goRight) { this.player.setVelocityX( speed); this.player.setFlipX(false); }
-        else {
-          // Desacelera suavemente — quanto mais próximo de 0, mais "agarrento"
-          this.player.setVelocityX(this.player.body.velocity.x * 0.92);
+        // Musgo: deslize direcional — só para ao pressionar o lado contrário.
+        // Enquanto não houver input oposto, a velocidade é mantida integralmente.
+        const vx = this.player.body.velocity.x;
+        const movingRight = vx > 5;
+        const movingLeft  = vx < -5;
+
+        if (goLeft) {
+          // Pressionou esquerda: se vinha da direita, freia; senão anda normalmente
+          if (movingRight) {
+            // Freia o deslize para a direita
+            this.player.setVelocityX(vx * 0.80);
+          } else {
+            this.player.setVelocityX(-speed);
+          }
+          this.player.setFlipX(true);
+        } else if (goRight) {
+          // Pressionou direita: se vinha da esquerda, freia; senão anda normalmente
+          if (movingLeft) {
+            this.player.setVelocityX(vx * 0.80);
+          } else {
+            this.player.setVelocityX(speed);
+          }
+          this.player.setFlipX(false);
+        } else {
+          // Sem input: mantém velocidade atual (desliza indefinidamente)
+          // Só uma fricção mínima para não ser eterno em casos de velocidade muito baixa
+          this.player.setVelocityX(vx * 0.995);
         }
       } else {
         if      (goLeft)  { this.player.setVelocityX(-speed); this.player.setFlipX(true);  }
@@ -636,26 +668,37 @@ class GameScene extends Phaser.Scene {
 
   // ─── Entra na seção bônus ────────────────────────────────────────────
   enterBonus() {
-    if (this.bonusArrow) {
-      this.tweens.killTweensOf(this.bonusArrow);
-      this.bonusArrow.destroy();
-      this.bonusArrow = null;
-    }
     this.nextBonusIdx++;
 
-    // Salva o estado atual para retornar depois
+    // Remove a plataforma bônus e seus indicadores visuais
+    if (this.bonusPlatform) {
+      this.tweens.killTweensOf(this.bonusPlatform);
+      this.bonusPlatform.destroy();
+      this.bonusPlatform = null;
+    }
+    if (this.bonusPlatLabel) {
+      this.tweens.killTweensOf(this.bonusPlatLabel);
+      this.bonusPlatLabel.destroy();
+      this.bonusPlatLabel = null;
+    }
+    if (this.bonusPlatArrow) {
+      this.tweens.killTweensOf(this.bonusPlatArrow);
+      this.bonusPlatArrow.destroy();
+      this.bonusPlatArrow = null;
+    }
+
+    // Salva o estado completo para retornar depois
     const savedState = {
-      playerX:      this.player.x,
-      playerY:      this.player.y,
-      highestCamY:  this.highestCamY,
-      scrollSpeed:  this.scrollSpeed,
-      maxHeight:    this.maxHeight,
-      score:        this.score,
+      playerX:         this.bonusReturnPlatX,
+      playerY:         this.bonusReturnPlatY - 40,  // acima da plataforma normal
+      highestCamY:     this.highestCamY,
+      scrollSpeed:     this.scrollSpeed,
+      maxHeight:       this.maxHeight,
+      score:           this.score,
       fruitsCollected: this.fruitsCollected,
       activePowerup:   this.activePowerup,
     };
 
-    // Pausa o timer de powerup para não expirar durante o bônus
     if (this.powerupTimer) this.powerupTimer.paused = true;
 
     this.physics.pause();
@@ -689,7 +732,11 @@ class GameScene extends Phaser.Scene {
     if (this.powerupTimer) this.powerupTimer.paused = false;
     this.scene.resume();
     this.physics.resume();
+    // Reposiciona o macaco na plataforma normal do mesmo nível
+    this.player.setPosition(this.bonusReturnPlatX, this.bonusReturnPlatY - 40);
     this.player.setVelocity(0, 0);
+    // Reposiciona a câmera para a posição salva
+    this.cameras.main.scrollY = this.highestCamY;
     this.graceFrames = 45;
   }
 
@@ -718,42 +765,86 @@ class GameScene extends Phaser.Scene {
     this.checkBonusTrigger();
   }
 
-  // ─── Verifica se deve mostrar a seta de bônus ────────────────────────
+  // ─── Verifica se deve spawnar a plataforma bônus ────────────────────
   checkBonusTrigger() {
     if (this.nextBonusIdx >= this.bonusThresholds.length) return;
+    // Ponto 7: não spawna enquanto a cena estiver pausada (dentro do bônus)
+    if (this.scene.isPaused()) return;
     const threshold = this.bonusThresholds[this.nextBonusIdx];
-    if (this.fruitsCollected >= threshold && !this.bonusArrow) {
-      this.showBonusArrow();
+    if (this.fruitsCollected >= threshold && !this.bonusPlatform) {
+      this.spawnBonusPlatform();
     }
   }
 
-  // ─── Mostra a seta indicando entrada para o bônus ────────────────────
-  showBonusArrow() {
-    // Container fixo na tela, pisca para chamar atenção
-    const cx = GAME_W / 2;
-    const cy = GAME_H / 2;
-
-    this.bonusArrow = this.add.container(0, 0).setScrollFactor(0).setDepth(30);
-
-    // Fundo semitransparente
-    const bg = this.add.rectangle(cx, cy - 20, 200, 60, 0x000000, 0.65)
-      .setScrollFactor(0);
-    const arrow = this.add.text(cx, cy - 30, '◀  BÔNUS  ▶', {
-      fontSize: '18px', fill: '#ffe033', fontFamily: 'monospace', fontStyle: 'bold',
-      stroke: '#000', strokeThickness: 4
-    }).setOrigin(0.5).setScrollFactor(0);
-    const sub = this.add.text(cx, cy - 8, 'passe pela lateral da tela!', {
-      fontSize: '10px', fill: '#ffffff', fontFamily: 'monospace',
-      stroke: '#000', strokeThickness: 3
-    }).setOrigin(0.5).setScrollFactor(0);
-
-    this.bonusArrow.add([bg, arrow, sub]);
-
-    // Pisca
-    this.tweens.add({
-      targets: this.bonusArrow, alpha: 0.2, duration: 500,
-      yoyo: true, repeat: -1
+  // ─── Cria a plataforma bônus no nível da próxima plataforma gerada ───
+  // Chamado assim que o threshold é atingido; aguarda a próxima plataforma
+  // normal para posicionar a bônus do lado oposto no mesmo Y.
+  spawnBonusPlatform() {
+    // Encontra a plataforma mais próxima acima do jogador (referência de nível)
+    let refPlat = null;
+    let minDist = Infinity;
+    this.platforms.children.each(p => {
+      if (!p.active) return;
+      const dist = this.player.y - p.y;
+      if (dist > 0 && dist < minDist) { minDist = dist; refPlat = p; }
     });
+    if (!refPlat) return;
+
+    const refY = refPlat.y - 90; // um nível acima da referência (próxima plataforma)
+    const refX = refPlat.x;
+
+    // Posiciona do lado oposto: se a referência está na metade direita, vai para esquerda
+    const bonusX = refX > GAME_W / 2
+      ? Phaser.Math.Between(20, 80)          // lado esquerdo
+      : Phaser.Math.Between(GAME_W-80, GAME_W-20); // lado direito
+
+    // Salva a posição da plataforma normal para retorno
+    this.bonusReturnPlatY = refY;
+    this.bonusReturnPlatX = refX;
+
+    // Cria textura da plataforma bônus (dourada com estrela)
+    if (!this.textures.exists('platform_bonus')) {
+      const g = this.make.graphics({ add: false });
+      g.fillStyle(0xffe033); g.fillRoundedRect(0, 0, 100, 14, 4);
+      g.fillStyle(0xffb300); g.fillRoundedRect(0, 9, 100, 5, { bl:4, br:4, tl:0, tr:0 });
+      g.generateTexture('platform_bonus', 100, 14);
+      g.destroy();
+    }
+
+    // Plataforma bônus
+    const bp = this.platforms.create(bonusX, refY, 'platform_bonus');
+    bp.setDepth(1);
+    bp.body.checkCollision.down  = false;
+    bp.body.checkCollision.left  = false;
+    bp.body.checkCollision.right = false;
+    bp.isMoss    = false;
+    bp.isBonus   = true;
+    this.bonusPlatform = bp;
+
+    // Label piscante "⭐ BÔNUS" acima da plataforma
+    const lbl = this.add.text(bonusX, refY - 22, '⭐ BÔNUS', {
+      fontSize: '12px', fill: '#ffe033', fontFamily: 'monospace', fontStyle: 'bold',
+      stroke: '#000000', strokeThickness: 3
+    }).setOrigin(0.5).setDepth(8);
+    this.tweens.add({
+      targets: lbl, alpha: 0.2, duration: 450, yoyo: true, repeat: -1
+    });
+    this.bonusPlatLabel = lbl;
+
+    // Seta apontando para a plataforma bônus (lado da tela onde ela está)
+    const arrowX = bonusX > GAME_W / 2 ? GAME_W - 14 : 14;
+    const arrowSym = bonusX > GAME_W / 2 ? '▶' : '◀';
+    const arrowLbl = this.add.text(arrowX, refY - 6, arrowSym, {
+      fontSize: '16px', fill: '#ffe033', fontFamily: 'monospace',
+      stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5).setDepth(8);
+    this.tweens.add({
+      targets: arrowLbl,
+      x: bonusX > GAME_W / 2 ? GAME_W - 8 : 8,
+      duration: 400, yoyo: true, repeat: -1
+    });
+    // Guarda referência para destruir ao entrar
+    this.bonusPlatArrow = arrowLbl;
   }
 
   // ─── Gera um power-up dentro do raio de alcance da plataforma ────────
@@ -994,6 +1085,7 @@ class GameScene extends Phaser.Scene {
 
     // Guarda o Y mais alto já gerado para saber onde continuar
     this.nextPlatY    = startY;
+    this.lastAddedPlatY = startY; // rastreia Y da última plataforma gerada
     // Primeiro power-up aparece após ~500px de altura
     this.nextPowerupY = startY - 500;
 
@@ -1016,19 +1108,38 @@ class GameScene extends Phaser.Scene {
     plat.body.checkCollision.down  = false;
     plat.body.checkCollision.left  = false;
     plat.body.checkCollision.right = false;
-    plat.isMoss = hasMoss;  // flag usada no movimento
+    plat.isMoss = hasMoss;
 
-    if (!isFirst && Math.random() < 0.25) {
-      const h      = Phaser.Math.Between(60, 160);
-      // 30% dos cipós são secos
-      const isDry  = Math.random() < 0.30;
-      const vKey   = isDry ? 'vine_dry' : 'vine';
-      const vine   = this.vines.create(x, y + h / 2, vKey);
+    // ── Cipó de segurança: garante alcançabilidade ────────────────────
+    // Altura máxima do pulo: v²/(2g) = 430²/(2×850) ≈ 109px
+    // Se a lacuna com a plataforma anterior for maior que 100px (margem segura),
+    // um cipó é obrigatório, pendurado sob esta plataforma para a lacuna.
+    const MAX_JUMP_H   = 100; // px — margem conservadora
+    const gap = isFirst ? 0 : (this.lastAddedPlatY - y);
+    const needsSafetyVine = !isFirst && gap > MAX_JUMP_H;
+
+    if (!isFirst && (Math.random() < 0.25 || needsSafetyVine)) {
+      // Se é vinha de segurança, o comprimento cobre a lacuna toda
+      // para que o macaco consiga se agarrar vindo de baixo.
+      // Caso contrário, comprimento aleatório normal.
+      const h = needsSafetyVine
+        ? Math.round(gap * 0.8)                     // 80% da lacuna
+        : Phaser.Math.Between(60, 160);
+
+      // Cipó de segurança pode ser seco normalmente
+      const isDry = Math.random() < 0.30;
+      const vKey  = isDry ? 'vine_dry' : 'vine';
+
+      // Centro do cipó: pendurado sob a plataforma, descendo para a lacuna
+      const vineY = y + h / 2;
+      const vine  = this.vines.create(x, vineY, vKey);
       vine.setDisplaySize(22, h).refreshBody();
       vine.isDry      = isDry;
-      vine.breaking   = false;   // já está quebrando?
+      vine.breaking   = false;
       vine.breakTimer = null;
     }
+
+    this.lastAddedPlatY = y;
 
     // Geração de frutas com raridade
     if (!isFirst) this.spawnFruits(x, y);
@@ -1325,6 +1436,19 @@ class BonusScene extends Phaser.Scene {
     this.scoreText = this.add.text(10, 28, 'Bônus: 0', hs)
       .setScrollFactor(0).setDepth(20);
 
+    // Barra de power-up ativo (ponto 3) — igual à GameScene
+    this.pwBarBg  = this.add.rectangle(W/2, H - 14, 162, 12, 0x000000, 0.5)
+      .setScrollFactor(0).setDepth(21).setVisible(false);
+    this.pwBar    = this.add.rectangle(W/2, H - 14, 160, 10, 0xffffff)
+      .setScrollFactor(0).setDepth(22).setVisible(false);
+    this.pwIcon   = this.add.text(10, H - 24, '', {
+      fontSize:'18px'
+    }).setScrollFactor(0).setDepth(22).setVisible(false);
+    this.pwBarLbl = this.add.text(W/2, H - 28, '', {
+      fontSize:'11px', fill:'#ffffff', fontFamily:'monospace',
+      stroke:'#000', strokeThickness:3
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(22).setVisible(false);
+
     // ── Indicador de saída na última plataforma ─────────────────────
     this.exitIndicator = this.add.text(W/2, this.lastPlatY - 30,
       '⬆ SAÍDA', { fontSize:'14px', fill:'#ffe033', fontFamily:'monospace',
@@ -1338,6 +1462,8 @@ class BonusScene extends Phaser.Scene {
       fontSize:'16px', fill:'#ffe033', fontFamily:'monospace', fontStyle:'bold',
       stroke:'#000', strokeThickness:4
     }).setOrigin(0.5).setScrollFactor(0).setDepth(25).setVisible(false);
+    this.activePowerup = null;
+    this.powerupTimer  = null;
   }
 
   // ── Constrói o nível bônus ──────────────────────────────────────────
@@ -1347,16 +1473,16 @@ class BonusScene extends Phaser.Scene {
     const count  = Phaser.Math.Between(20, 30);
     const startY = BONUS_H - 120;
 
-    this.firstPlatY = startY;
+    this.firstPlatY  = startY;
+    this.pwLabels    = [];  // rastreia labels dos power-ups para destruir juntos
 
-    const PLAT_W_NORMAL = 200;  // plataformas largas (dobro do normal)
-    const PLAT_W_FULL   = W;    // plataformas que ocupam a tela toda
+    const PLAT_W_NORMAL = 200;
+    const PLAT_W_FULL   = W;
 
     for (let i = 0; i < count; i++) {
       const y        = startY - i * GAP;
       const isLast   = i === count - 1;
       const isPenult = i === count - 2;
-      const isFirst  = i === 0;
 
       let platW, x;
       if (isLast || isPenult) {
@@ -1367,7 +1493,7 @@ class BonusScene extends Phaser.Scene {
         x     = Phaser.Math.Between(platW/2 + 10, W - platW/2 - 10);
       }
 
-      // Plataforma
+      // Textura da plataforma
       const g = this.make.graphics({ add: false });
       g.fillStyle(isLast || isPenult ? 0xffe033 : 0x3d9eff);
       g.fillRoundedRect(0, 0, platW, 14, 4);
@@ -1382,26 +1508,26 @@ class BonusScene extends Phaser.Scene {
       plat.body.checkCollision.down  = false;
       plat.body.checkCollision.left  = false;
       plat.body.checkCollision.right = false;
-      plat.isBonusExit  = isLast;
+      plat.isBonusExit   = isLast;
       plat.isBonusPenult = isPenult;
 
       if (isLast) {
         this.lastPlatY = y;
-        // Teto logo acima da última plataforma
-        const ceil = this.add.rectangle(W/2, y - 50, W, 20, 0xffe033, 0.3);
+        // Teto 100px acima da última plataforma (ponto 5)
+        const ceil = this.add.rectangle(W/2, y - 100, W, 20, 0xffe033, 0.3);
         this.physics.add.existing(ceil, true);
         this.bCeiling = ceil;
         continue;
       }
 
-      // Penúltima: spawn dos 4 power-ups espalhados
+      // Penúltima: 4 power-ups com labels rastreáveis (ponto 3)
       if (isPenult) {
         this.penultY = y;
         const pwTypes = [
-          { type:'double', key:'pw_double', color:0xffaa00, label:'×2 Frutas',    duration:15000 },
-          { type:'slow',   key:'pw_slow',   color:0xcc88ff, label:'Slow Time',    duration:15000 },
-          { type:'djump',  key:'pw_djump',  color:0x44ddff, label:'Pulo Duplo',   duration:20000 },
-          { type:'whip',   key:'pw_whip',   color:0x88ff44, label:'Chicote',      duration:15000 },
+          { type:'double', key:'pw_double', color:0xffaa00, label:'×2 Frutas',  duration:15000 },
+          { type:'slow',   key:'pw_slow',   color:0xcc88ff, label:'Slow Time',  duration:15000 },
+          { type:'djump',  key:'pw_djump',  color:0x44ddff, label:'Pulo Duplo', duration:20000 },
+          { type:'whip',   key:'pw_whip',   color:0x88ff44, label:'Chicote',    duration:15000 },
         ];
         const positions = [W*0.2, W*0.4, W*0.6, W*0.8];
         pwTypes.forEach((pw, idx) => {
@@ -1409,57 +1535,91 @@ class BonusScene extends Phaser.Scene {
           p.pwType = pw.type; p.pwColor = pw.color;
           p.pwLabel = pw.label; p.pwDuration = pw.duration;
           p.refreshBody();
+
           const names = { double:'×2 FRUTA', slow:'SLOW', djump:'2× PULO', whip:'CHICOTE' };
-          this.add.text(positions[idx], y - 12, names[pw.type], {
-            fontSize:'8px', fill:'#fff', fontFamily:'monospace', stroke:'#000', strokeThickness:2
+          // Label rastreável: guardado em pwLabels para destruir junto com o power-up
+          const lbl = this.add.text(positions[idx], y - 12, names[pw.type], {
+            fontSize:'8px', fill:'#fff', fontFamily:'monospace',
+            stroke:'#000', strokeThickness:2
           }).setOrigin(0.5).setDepth(6);
-          this.tweens.add({ targets:p, y: y-40, duration:800,
+          p._bonusLabel = lbl;   // referência direta no objeto
+          this.pwLabels.push(lbl);
+
+          this.tweens.add({ targets:[p, lbl], y: '-=10', duration:800,
             ease:'Sine.easeInOut', yoyo:true, repeat:-1 });
         });
         continue;
       }
 
-      // Cipó em todas as plataformas normais
-      const vineH = Phaser.Math.Between(50, 120);
-      const vine  = this.bVines.create(x, y + vineH/2, 'vine');
-      vine.setDisplaySize(22, vineH).refreshBody();
-      vine.isDry = false; vine.breaking = false;
+      // SEM cipós nas plataformas (ponto 2) — cipós laterais adicionados depois
 
       // Uma fruta por plataforma normal
       const fruitTypes = [
-        { key:'fruit_banana', pts:10 }, { key:'fruit_manga',  pts:20 },
+        { key:'fruit_banana', pts:10 }, { key:'fruit_manga',   pts:20 },
         { key:'fruit_abacaxi', pts:20 }, { key:'fruit_pitanga', pts:10 },
         { key:'fruit_jabuticaba', pts:50 }
       ];
-      const ft  = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
-      const fx  = Phaser.Math.Between(Math.max(16, x - 80), Math.min(W-16, x + 80));
-      const fy  = y - Phaser.Math.Between(15, 60);
-      const fr  = this.bFruits.create(fx, fy, ft.key);
+      const ft = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+      const fx = Phaser.Math.Between(Math.max(16, x - 80), Math.min(W-16, x + 80));
+      const fy = y - Phaser.Math.Between(15, 60);
+      const fr = this.bFruits.create(fx, fy, ft.key);
       fr.setDepth(3); fr.fruitPts = ft.pts; fr.refreshBody();
     }
+
+    // Ponto 2: dois cipós laterais que percorrem toda a fase bônus
+    const topY    = startY - (count - 1) * GAP - 40;
+    const vineH   = startY - topY + 80;
+    const midY    = topY + vineH / 2;
+
+    // Cipó esquerdo
+    const vL = this.bVines.create(18, midY, 'vine');
+    vL.setDisplaySize(22, vineH).refreshBody();
+    vL.isDry = false; vL.breaking = false;
+
+    // Cipó direito
+    const vR = this.bVines.create(W - 18, midY, 'vine');
+    vR.setDisplaySize(22, vineH).refreshBody();
+    vR.isDry = false; vR.breaking = false;
   }
 
   collectFruit(player, fruit) {
-    const pts = fruit.fruitPts || 10;
+    const base = fruit.fruitPts || 10;
+    const mult = this.parentScene.fruitMultiplier || 1;
+    const pts  = base * mult;
+    const fx   = fruit.x; const fy = fruit.y;
     fruit.destroy();
     this.bonusScore += pts;
     this.scoreText.setText('Bônus: ' + this.bonusScore);
-    const txt = this.add.text(fruit.x, fruit.y, '+'+pts, {
+
+    // Ponto 6: conta normalmente no total da partida
+    this.parentScene.score           += pts;
+    this.parentScene.fruitsCollected += 1;
+    // Verifica se atingiu novo threshold de bônus (será processado ao retornar)
+    this.parentScene.checkBonusTrigger();
+
+    const txt = this.add.text(fx, fy, '+'+pts, {
       fontSize:'13px', fill:'#ffe033', fontFamily:'monospace',
       stroke:'#000', strokeThickness:3
     }).setDepth(15);
-    this.tweens.add({ targets:txt, y:fruit.y-40, alpha:0, duration:700,
+    this.tweens.add({ targets:txt, y:fy-40, alpha:0, duration:700,
       onComplete:()=>txt.destroy() });
   }
 
   choosePowerup(player, pw) {
     if (this.bonusPhase !== 'playing') return;
-    // Remove todos os outros power-ups da penúltima plataforma
-    this.bPowerups.children.each(p => { if (p !== pw) p.destroy(); });
+    // Remove todos os outros power-ups E seus labels (ponto 3)
+    this.bPowerups.children.each(p => {
+      if (p !== pw) {
+        if (p._bonusLabel) { this.tweens.killTweensOf(p._bonusLabel); p._bonusLabel.destroy(); }
+        p.destroy();
+      }
+    });
     const chosen = {
       type: pw.pwType, color: pw.pwColor,
       label: pw.pwLabel, duration: pw.pwDuration
     };
+    // Destroi label do escolhido também
+    if (pw._bonusLabel) { this.tweens.killTweensOf(pw._bonusLabel); pw._bonusLabel.destroy(); }
     pw.destroy();
     this.chosenPowerup = chosen;
     this.chooseMsg.setVisible(false);
@@ -1511,6 +1671,19 @@ class BonusScene extends Phaser.Scene {
       this.cameras.main.scrollY, this.highestCamY, 0.12
     );
 
+    // Ponto 4: game over se cair abaixo da câmera
+    if (this.player.y > this.cameras.main.scrollY + GAME_H + 60) {
+      // Retorna ao jogo principal com game over
+      const gs = this.parentScene;
+      this.scene.stop();
+      gs.scene.resume();
+      gs.physics.resume();
+      // Dispara game over na cena principal
+      gs.graceFrames = 0;
+      gs.player.setPosition(gs.player.x, gs.highestCamY + GAME_H + 200);
+      return;
+    }
+
     // Verifica saída pela última plataforma
     this.checkExit();
 
@@ -1519,6 +1692,22 @@ class BonusScene extends Phaser.Scene {
         this.player.y < this.penultY + 60 &&
         this.bPowerups.getLength() > 0) {
       this.chooseMsg.setVisible(true);
+    }
+
+    // Atualiza barra de power-up ativo (ponto 3)
+    if (this.activePowerup) {
+      const elapsed = this.time.now - this.activePowerup.startTime;
+      const ratio   = Math.max(0, 1 - elapsed / this.activePowerup.duration);
+      const icons   = { double:'⭐', slow:'⏱', djump:'💎', whip:'〜' };
+      this.pwBarBg.setVisible(true);
+      this.pwBar.setVisible(true).setScale(ratio, 1).setFillStyle(this.activePowerup.color);
+      this.pwIcon.setVisible(true).setText(icons[this.activePowerup.type] || '★');
+      this.pwBarLbl.setVisible(true).setText(this.activePowerup.label);
+    } else {
+      this.pwBarBg.setVisible(false);
+      this.pwBar.setVisible(false);
+      this.pwIcon.setVisible(false);
+      this.pwBarLbl.setVisible(false);
     }
 
     // ── Inputs ──────────────────────────────────────────────────────
