@@ -290,10 +290,78 @@ class GameScene extends Phaser.Scene {
       });
     }
 
-    // Texturas de cipó em 3 tamanhos padrão (geradas sob demanda no jogo)
-    // O jogo usa setDisplaySize, então geramos uma base de 100px
     makeVineTexture('vine',     'normal', 100);
     makeVineTexture('vine_dry', 'dry',    100);
+
+    // Tiles individuais para cipós compostos (ex: cipós laterais do bônus)
+    gen('vine_tile_top', 22, 16, ct => { ct.clearRect(0,0,22,16); const c=mkCanvas(8,16); drawVineSection(c.getContext('2d'),'top','normal',16); ct.drawImage(c,7,0); });
+    gen('vine_tile_mid', 22, 16, ct => { ct.clearRect(0,0,22,16); const c=mkCanvas(8,16); drawVineSection(c.getContext('2d'),'mid','normal',16); ct.drawImage(c,7,0); });
+    gen('vine_tile_bot', 22, 16, ct => { ct.clearRect(0,0,22,16); const c=mkCanvas(8,16); drawVineSection(c.getContext('2d'),'bot','normal',16); ct.drawImage(c,7,0); });
+
+    // ── Frames de quebra do cipó seco (4 frames 8×80px) ──────────────────
+    const VC2 = {
+      out:'#1a0a00', dryd:'#5a4020', drym:'#7a5a30', dryl:'#9a7a50', dryh:'#b09060',
+      crk:'#c8a060', sk:'transparent'
+    };
+    function p2(ct,x,y,c){if(x<0||y<0||x>=8||y>=ct.canvas.height)return;ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+
+    function drawBreakFrame(ct, frame){
+      const W=8, H=80;
+      ct.clearRect(0,0,W,H);
+      const dm=VC2.drym, dd=VC2.dryd, dl=VC2.dryl, dh=VC2.dryh;
+      function rope(y1,y2,cx=3){
+        for(let y=y1;y<=y2;y++){
+          const twist=(y%8<4);
+          p2(ct,cx-1,y,VC2.out); p2(ct,cx,y,twist?dm:dd); p2(ct,cx+1,y,twist?dd:dm);
+          if(cx-2>=0)p2(ct,cx-2,y,VC2.out);
+          if(cx+2<W) p2(ct,cx+2,y,VC2.out);
+          if(y%4===1)p2(ct,cx,y,dh);
+          if(y%6===3){p2(ct,cx-1,y,VC2.crk);p2(ct,cx+1,y,dd);}
+        }
+      }
+      function topKnot(){
+        p2(ct,1,0,VC2.out);p2(ct,2,0,dd);p2(ct,3,0,dm);p2(ct,4,0,dd);p2(ct,5,0,VC2.out);
+        p2(ct,1,1,dd);p2(ct,5,1,dd);p2(ct,1,2,VC2.out);p2(ct,5,2,VC2.out);
+      }
+      if(frame===0){
+        topKnot(); rope(3,78);
+        for(let x=0;x<W;x++) p2(ct,x,40,VC2.crk);
+        p2(ct,2,39,VC2.crk); p2(ct,5,41,VC2.crk);
+        p2(ct,0,38,dh); p2(ct,7,39,dh); p2(ct,1,41,dl); p2(ct,6,38,dl);
+      } else if(frame===1){
+        topKnot(); rope(3,36);
+        p2(ct,2,37,dd); p2(ct,4,37,VC2.out); p2(ct,3,37,dl);
+        p2(ct,1,36,dh); p2(ct,5,36,dh);
+        rope(43,78,4);
+        p2(ct,2,38,dh); p2(ct,5,38,dh);
+        p2(ct,0,40,dl); p2(ct,7,40,dl); p2(ct,1,39,dh); p2(ct,6,41,dh);
+        p2(ct,3,42,VC2.crk); p2(ct,5,38,VC2.crk);
+      } else if(frame===2){
+        topKnot(); rope(3,33);
+        p2(ct,1,34,dd); p2(ct,3,34,dl); p2(ct,5,33,dh);
+        p2(ct,0,35,dh); p2(ct,6,34,dh);
+        for(let y=0;y<30;y++){
+          const offset=Math.round(y*0.12), cx=4+offset;
+          if(cx<W-1){ p2(ct,cx-1,48+y,VC2.out); p2(ct,cx,48+y,dm); p2(ct,cx+1,48+y,dd); if(cx+2<W)p2(ct,cx+2,48+y,VC2.out); }
+        }
+        p2(ct,0,37,dl); p2(ct,7,36,dh); p2(ct,2,43,VC2.crk); p2(ct,6,45,dl); p2(ct,1,47,dh);
+      } else {
+        topKnot(); rope(3,24);
+        p2(ct,1,25,dd); p2(ct,3,25,dl); p2(ct,5,24,dh);
+        p2(ct,0,26,dh); p2(ct,2,26,VC2.crk); p2(ct,4,26,dh);
+        [[1,35,3],[5,38,2],[0,44,2],[6,42,2],[2,50,3],[5,52,2],[3,58,2],[6,60,1],[1,65,2],[4,68,1]].forEach(([x,y,w])=>{
+          for(let i=0;i<w;i++) p2(ct,x+i,y,i===0?VC2.out:dl);
+        });
+        [[2,28],[4,30],[1,32],[6,33],[3,36],[7,34],[0,38],[5,40]].forEach(([x,y])=>p2(ct,x,y,dh));
+      }
+    }
+    for(let f=0;f<4;f++){
+      gen('vine_break_'+f, 22, 80, ct=>{
+        ct.clearRect(0,0,22,80);
+        const c=mkCanvas(8,80); drawBreakFrame(c.getContext('2d'),f);
+        ct.drawImage(c,7,0);
+      });
+    }
 
     // ═══════════════════════════════════════════════════════════════
     //  FRUTAS — 16×16 pixel art
@@ -466,6 +534,9 @@ class GameScene extends Phaser.Scene {
     this.physics.add.existing(wallL, true);
     this.physics.add.existing(wallR, true);
 
+    // ── startY precisa existir ANTES de spawnPlatforms (usada em addPlatform) ──
+    this.startY = WORLD_H - 200;
+
     // ── Plataformas, cipós, frutas e power-ups ──────────────────────
     this.platforms = this.physics.add.staticGroup();
     this.vines     = this.physics.add.staticGroup();
@@ -488,7 +559,7 @@ class GameScene extends Phaser.Scene {
     // ── Jogador (macaco) ─────────────────────────────────────────────
     // Spawn acima da plataforma garantida (i=0 fica em WORLD_H-150)
     // Aparece 50px acima dela, no terço inferior da tela
-    this.startY = WORLD_H - 200; // referência para o contador de altura
+    // startY já definido acima (antes de spawnPlatforms)
     this.player = this.physics.add.sprite(GAME_W/2, this.startY, 'monkey_idle_0');
     this.player.setCollideWorldBounds(false);
     this.player.setScale(1.6);
@@ -519,6 +590,7 @@ class GameScene extends Phaser.Scene {
     this.touchedVineThisFrame = false;
     this.currentVine          = null;  // cipó sendo segurado agora
     this.vineAnchorX          = 0;     // X central do cipó atual
+    this.vineGrace            = 0;     // frames de graça ao agarrar
     this.jumpsLeft            = 1;
     this.maxJumps             = 1;   // 1 normal, 2 com pulo duplo
     this.maxHeight            = 0;
@@ -605,20 +677,18 @@ class GameScene extends Phaser.Scene {
   // ─── Update (roda todo frame) ────────────────────────────────────────
   update() {
 
-    // ── 1. Detecta contato com cipó manual ──────────────────────────────
-    this.touchedVineThisFrame = false;
-    this.vines.children.each(vine => {
-      if (!vine.active) return;
-      if (Phaser.Geom.Intersects.RectangleToRectangle(
-        this.player.getBounds(), vine.getBounds()
-      )) {
-        this.touchedVineThisFrame = true;
+    // ── 1. Verifica se macaco saiu dos limites do cipó ─────────────────
+    if (this.isClimbing && this.currentVine) {
+      if (!this.currentVine.active) {
+        this.exitVine();
+      } else {
+        const pb = this.player.getBounds();
+        const vb = this.currentVine.getBounds();
+        // Sai se saiu verticalmente do cipó (acima ou abaixo)
+        if (pb.top > vb.bottom || pb.bottom < vb.top) {
+          this.exitVine();
+        }
       }
-    });
-    // Cipó virtual do chicote também mantém o modo escalada
-    if (this.whipVine) this.touchedVineThisFrame = true;
-    if (!this.touchedVineThisFrame && this.isClimbing) {
-      this.exitVine();
     }
 
     // ── 2. Plataformas one-way: libera passagem por baixo ao subir ─────
@@ -762,34 +832,30 @@ class GameScene extends Phaser.Scene {
 
     if (this.isClimbing) {
       // ═══ MODO CIPÓ ════════════════════════════════
+      // Cancela gravidade para escalar livremente
       this.player.setGravityY(-700);
 
-      // Limite lateral: ±10px em torno do centro do cipó
-      const VINE_LATERAL = 10;
-      const dxFromVine   = this.player.x - this.vineAnchorX;
+      // Sobe ou desce no cipó
+      if      (goUp)   { this.player.setVelocityY(-speed); }
+      else if (goDown) { this.player.setVelocityY( speed); }
+      else             { this.player.setVelocityY(0); }
 
-      if (goLeft && dxFromVine > -VINE_LATERAL) {
-        this.player.setVelocityX(-60);
-        this.player.setFlipX(true);
-      } else if (goRight && dxFromVine < VINE_LATERAL) {
-        this.player.setVelocityX(60);
-        this.player.setFlipX(false);
-      } else {
-        // Puxa de volta para o centro suavemente
-        this.player.setVelocityX(-dxFromVine * 8);
-      }
+      // Mantém X fixo no eixo do cipó
+      this.player.setVelocityX(0);
+      this.player.x = this.vineAnchorX;
 
-      // Se ultrapassar o limite, cai do cipó
-      if (Math.abs(dxFromVine) > VINE_LATERAL) {
+      // Sai do cipó: pressiona esquerda ou direita → impulso lateral
+      if (goLeft) {
         this.exitVine();
-        // Dá um pequeno impulso lateral na direção que estava se movendo
-        this.player.setVelocityX(Math.sign(dxFromVine) * 80);
+        this.player.setVelocityX(-speed);
+        this.player.setFlipX(true);
+      } else if (goRight) {
+        this.exitVine();
+        this.player.setVelocityX(speed);
+        this.player.setFlipX(false);
       }
 
-      if      (goUp)   this.player.setVelocityY(-speed);
-      else if (goDown) this.player.setVelocityY( speed);
-      else             this.player.setVelocityY(0);
-
+      // Sai do cipó: pulo → impulso para cima
       if (jumpJust) {
         this.exitVine();
         this.player.setVelocityY(-430);
@@ -871,7 +937,14 @@ class GameScene extends Phaser.Scene {
 
       let tex;
       if (this.isClimbing) {
-        tex = this.animFrame === 0 ? 'monkey_climb_0' : 'monkey_climb_1';
+        if (Math.abs(vy) > 20) {
+          // Só alterna frames quando está se movendo no cipó
+          this.animFps = 8;
+          tex = this.animFrame === 0 ? 'monkey_climb_0' : 'monkey_climb_1';
+        } else {
+          // Parado no cipó: frame fixo (sem animar)
+          tex = 'monkey_climb_0';
+        }
       } else if (!onGround) {
         tex = 'monkey_jump';
       } else if (Math.abs(vx) > 20) {
@@ -884,6 +957,9 @@ class GameScene extends Phaser.Scene {
 
       if (this.player.texture.key !== tex) {
         this.player.setTexture(tex);
+        // setTexture reseta o body — reaplica escala e hitbox
+        this.player.setScale(1.6);
+        this.player.body.setSize(20, 28, true);
       }
       // Flip horizontal conforme direção
       if (vx < -10)       this.player.setFlipX(true);
@@ -918,36 +994,40 @@ class GameScene extends Phaser.Scene {
 
   // ─── Callback: toca um cipó ──────────────────────────────────────────
   onTouchVine(player, vine) {
+    // Só agarra se estiver dentro de 8px do eixo vertical do cipó
+    if (Math.abs(player.x - vine.x) > 8) return;
+
     // Cipó seco: inicia contagem regressiva de 2s na primeira colisão
     if (vine.isDry && !vine.breaking) {
       vine.breaking = true;
-      // Tremor visual
-      this.tweens.add({
-        targets: vine, x: vine.x + 2, duration: 60,
-        yoyo: true, repeat: -1, ease: 'Linear'
-      });
+      this.tweens.add({ targets: vine, x: vine.x + 2, duration: 60, yoyo: true, repeat: -1 });
       vine.breakTimer = this.time.delayedCall(2000, () => {
-        // Para o tremor e destrói o cipó
         this.tweens.killTweensOf(vine);
-        // Pequena partícula de quebra
-        const txt = this.add.text(vine.x, vine.y - 10, '💥', { fontSize:'16px' }).setDepth(10);
-        this.tweens.add({ targets: txt, y: txt.y - 30, alpha: 0, duration: 500,
-          onComplete: () => txt.destroy() });
-        vine.destroy();
-        // Se o macaco ainda estiver neste cipó, solta-o
-        if (this.isClimbing) this.exitVine();
+        if (this.isClimbing && this.currentVine === vine) this.exitVine();
+        let breakF = 0;
+        const breakImg = this.add.image(vine.x, vine.y, 'vine_break_0')
+          .setDisplaySize(38, 80).setDepth(2);
+        this.time.addEvent({
+          delay: 70, repeat: 3,
+          callback: () => {
+            breakF++;
+            if (breakF < 4) breakImg.setTexture('vine_break_' + breakF);
+            else { breakImg.destroy(); vine.destroy(); }
+          }
+        });
       });
     }
 
+    // Entra no modo escalada
     if (!this.isClimbing) {
       this.isClimbing  = true;
       this.currentVine = vine;
-      // Trava o macaco no centro do cipó e para velocidades
+      this.vineAnchorX = vine.x;
+      // Zera toda velocidade (inclusive deslize de musgo)
       this.player.setVelocityX(0);
       this.player.setVelocityY(0);
-      this.vineAnchorX = vine.x;   // X de referência para o limite lateral
+      this.player.x = vine.x; // snap ao eixo
     }
-    this.touchedVineThisFrame = true;
   }
 
   exitVine() {
@@ -1069,25 +1149,31 @@ class GameScene extends Phaser.Scene {
   // Chamado assim que o threshold é atingido; aguarda a próxima plataforma
   // normal para posicionar a bônus do lado oposto no mesmo Y.
   spawnBonusPlatform() {
-    // Encontra a plataforma mais próxima acima do jogador (referência de nível)
+    // Encontra a plataforma existente mais próxima ACIMA do jogador que tenha
+    // espaço do lado oposto para a plataforma bônus
     let refPlat = null;
     let minDist = Infinity;
     this.platforms.children.each(p => {
-      if (!p.active) return;
+      if (!p.active || p.isBonus) return;
       const dist = this.player.y - p.y;
-      if (dist > 0 && dist < minDist) { minDist = dist; refPlat = p; }
+      // Precisa estar acima do jogador (dist > 0) e dentro da tela visível
+      if (dist > 20 && dist < 400 && dist < minDist) {
+        minDist = dist;
+        refPlat = p;
+      }
     });
     if (!refPlat) return;
 
-    const refY = refPlat.y - 90; // um nível acima da referência (próxima plataforma)
+    // Plataforma bônus no MESMO Y da plataforma de referência, lado oposto
+    const refY = refPlat.y;
     const refX = refPlat.x;
 
-    // Posiciona do lado oposto: se a referência está na metade direita, vai para esquerda
+    // Lado oposto: margem de 50px das bordas para garantir que seja visível
     const bonusX = refX > GAME_W / 2
-      ? Phaser.Math.Between(20, 80)          // lado esquerdo
-      : Phaser.Math.Between(GAME_W-80, GAME_W-20); // lado direito
+      ? Phaser.Math.Between(20, 80)
+      : Phaser.Math.Between(GAME_W - 80, GAME_W - 20);
 
-    // Salva a posição da plataforma normal para retorno
+    // Salva posição de retorno: a plataforma de referência (mesma altura)
     this.bonusReturnPlatY = refY;
     this.bonusReturnPlatX = refX;
 
@@ -1141,7 +1227,8 @@ class GameScene extends Phaser.Scene {
     const y   = pos.y;
     const pw = this.powerups.create(x, y, key);
     pw.setScale(1.4);
-    pw.body.setSize(20, 20, true);  // hitbox menor: não coleta a distância
+    pw.setDepth(4);      // sempre na frente das plataformas
+    pw.body.setSize(20, 20, true);
     pw.pwType    = type;
     pw.pwColor   = color;
     pw.pwLabel   = label;
@@ -1286,63 +1373,55 @@ class GameScene extends Phaser.Scene {
       return;
     }
 
-    // ── Cipó virtual ativo: atualiza visual e verifica ultrapassagem ──────
-    if (this.whipVine) {
-      // Atualiza o sprite do cipó virtual (fixo no ponto de ancoragem, cresce para baixo)
-      if (this.whipLine) {
-        const vineH = Math.abs(this.player.y - this.whipAnchorY) + 40;
-        this.whipLine.setPosition(this.whipAnchorX, this.whipAnchorY)
-          .setDisplaySize(38, Math.max(20, vineH));
-      }
-
-      // Libera o cipó quando o macaco sobe acima da plataforma
+    // ── Cipó do chicote: remove quando macaco ultrapassa a plataforma ──────
+    if (this.whipVine && this.whipAnchorPlatY !== null) {
       if (this.player.y < this.whipAnchorPlatY - 10) {
         this.detachWhipVine();
       }
     }
   }
 
-  // ─── Prende o chicote na plataforma, vira cipó funcional ─────────────
+  // ─── Prende o chicote: cria cipó real na plataforma ────────────────────
+  // O macaco NÃO é puxado. O cipó fica pendurado na plataforma até o
+  // macaco subir acima dela. O macaco vai até o cipó e escala normalmente.
   hookWhip(plat, anchorX, anchorY) {
     this.whipActive = false;
     if (this.whipSprite) { this.whipSprite.destroy(); this.whipSprite = null; }
     if (this.whipLine)   { this.whipLine.destroy();   this.whipLine   = null; }
 
-    this.whipAnchorX     = anchorX;
-    this.whipAnchorY     = anchorY;
+    // Altura do cipó: da plataforma até ~120px abaixo (alcançável de baixo)
+    const VINE_LEN   = 120;
+    const vineY      = plat.y + VINE_LEN / 2;
+
+    // Cria cipó real no grupo vines — comporta-se igual a qualquer cipó
+    const vine = this.vines.create(anchorX, vineY, 'vine');
+    vine.setDisplaySize(38, VINE_LEN).setDepth(2);
+    vine.body.setSize(20, VINE_LEN, true);
+    vine.refreshBody();
+    vine.isDry      = false;
+    vine.breaking   = false;
+    vine.breakTimer = null;
+
+    // Guarda referência para remover quando macaco ultrapassar a plataforma
+    this.whipVine        = vine;
     this.whipAnchorPlatY = plat.y;
 
-    // Cipó virtual usa sprite de vine tileada (mesma aparência do cipó normal)
-    // Não usamos graphics — colocamos um image que será redimensionado no updateWhip
-
-    // Cipó visual: sprite de vine rotacionado verticalmente
-    const vineH = Math.abs(this.player.y - anchorY) + 40;
-    const vineY = (this.player.y + anchorY) / 2;
-    this.whipLine = this.add.image(anchorX, anchorY, 'vine')
-      .setDisplaySize(38, vineH).setDepth(2).setOrigin(0.5, 0);
-
-    // Hitbox invisível para o overlap de escalada
-    this.whipVine = this.add.rectangle(anchorX, vineY, 20, vineH, 0x000000, 0);
-    this.physics.add.existing(this.whipVine, true);
-
-    // Ativa o modo cipó no macaco
-    this.isClimbing  = true;
-    this.vineAnchorX = anchorX;
-    this.player.setVelocityX(0);
-    this.player.setVelocityY(0);
+    // Flash visual para indicar que o cipó foi criado
+    const flash = this.add.text(anchorX, plat.y - 20, '🌿', { fontSize:'18px' }).setDepth(10);
+    this.tweens.add({ targets: flash, y: plat.y - 40, alpha: 0, duration: 600,
+      onComplete: () => flash.destroy() });
   }
 
-  // ─── Solta o cipó do chicote ─────────────────────────────────────────
+  // ─── Remove o cipó do chicote ────────────────────────────────────────
   detachWhipVine() {
-    if (this.whipVine) {
-      if (this.whipVine.body) this.whipVine.body.destroy();
+    if (this.whipVine && this.whipVine.active) {
+      this.tweens.killTweensOf(this.whipVine);
       this.whipVine.destroy();
-      this.whipVine = null;
     }
+    this.whipVine        = null;
+    this.whipAnchorPlatY = null;
     if (this.whipLine)   { this.whipLine.destroy();   this.whipLine   = null; }
     if (this.whipSprite) { this.whipSprite.destroy(); this.whipSprite = null; }
-    this.whipAnchorPlatY = null;
-    if (this.isClimbing) this.exitVine();
   }
 
   launchWhip() {
@@ -1436,18 +1515,27 @@ class GameScene extends Phaser.Scene {
     // Pequena (48px): sempre gera se gap > 85px, chance base 25%
     // Média  (80px): sempre gera se gap > 85px, chance base 20%
     // Grande (128px): sempre gera se gap > 85px, chance base 15%
-    const MAX_JUMP_H  = 85;
+    const MAX_JUMP_H  = 75;  // abaixo do pulo máximo (109px) com boa margem
     const gap         = isFirst ? 0 : (this.lastAddedPlatY - y);
     const needsSafety = !isFirst && gap > MAX_JUMP_H;
-    const vineChance  = platW <= 48 ? 0.25 : platW <= 80 ? 0.20 : 0.15;
+    const vineChance  = platW <= 48 ? 0.20 : platW <= 80 ? 0.15 : 0.10;
 
     if (!isFirst && (needsSafety || Math.random() < vineChance)) {
       const h     = needsSafety ? Math.round(gap * 0.8) : Phaser.Math.Between(60, 160);
       const isDry = Math.random() < 0.30;
       const vKey  = isDry ? 'vine_dry' : 'vine';
+      // Cipó pode estar em qualquer ponto da plataforma (não só no centro)
+      const halfPlat = platW / 2 - 5;
+      const vineX = Phaser.Math.Between(
+        Math.round(x - halfPlat), Math.round(x + halfPlat)
+      );
       const vineY = y + h / 2;
-      const vine  = this.vines.create(x, vineY, vKey);
-      vine.setDisplaySize(38, h).setDepth(2).refreshBody();
+      const vine  = this.vines.create(vineX, vineY, vKey);
+      vine.setDisplaySize(38, h).setDepth(2);
+      // Hitbox: 20px de largura (10px de cada lado do eixo), altura total
+      // Não bloqueia — só overlap. Impede o macaco de ser "empurrado" pelo cipó.
+      vine.body.setSize(20, h, true);
+      vine.refreshBody();
       vine.isDry      = isDry;
       vine.breaking   = false;
       vine.breakTimer = null;
@@ -1553,8 +1641,8 @@ class GameScene extends Phaser.Scene {
   // ─── Cria um sprite de fruta com profundidade correta ─────────────────
   addFruit(x, y, key, pts) {
     const f = this.fruits.create(x, y, key);
-    f.setScale(1.8);     // aumenta visibilidade sem distorcer (proporção mantida)
-    f.setDepth(3);
+    f.setScale(1.8);
+    f.setDepth(4);       // sempre na frente de plataformas(1) e cipós(2)
     f.fruitPts = pts;
     f.refreshBody();
     return f;
@@ -1929,23 +2017,47 @@ class BonusScene extends Phaser.Scene {
       const fx = Phaser.Math.Between(Math.max(16, x - 80), Math.min(W-16, x + 80));
       const fy = y - Phaser.Math.Between(15, 60);
       const fr = this.bFruits.create(fx, fy, ft.key);
-      fr.setScale(1.8).setDepth(3); fr.fruitPts = ft.pts; fr.refreshBody();
+      fr.setScale(1.8).setDepth(4); fr.fruitPts = ft.pts; fr.refreshBody();
     }
 
-    // Ponto 2: dois cipós laterais que percorrem toda a fase bônus
-    const topY    = startY - (count - 1) * GAP - 40;
-    const vineH   = startY - topY + 80;
-    const midY    = topY + vineH / 2;
+    // Cipós laterais: do topo da fase até a penúltima plataforma (não a última)
+    // penultY já foi definido acima ao criar a penúltima plataforma
+    const topY  = startY - (count - 3) * GAP - 40; // para antes da penúltima
+    const vineH = startY - topY + 80;
+    const midY  = topY + vineH / 2;
 
-    // Cipó esquerdo
-    const vL = this.bVines.create(18, midY, 'vine');
-    vL.setDisplaySize(38, vineH).refreshBody();
-    vL.isDry = false; vL.breaking = false;
+    // Cipó lateral composto por tiles: top + N×mid + bot
+    // Cada tile é 16px de altura; o cipó tem hitbox de 20px de largura
+    const TILE_H = 16;
+    const makeLateralVine = (xPos) => {
+      const midCount = Math.max(0, Math.floor((vineH - TILE_H * 2) / TILE_H));
+      const realH    = TILE_H * (2 + midCount);
+      const startVY  = midY - realH / 2;
 
-    // Cipó direito
-    const vR = this.bVines.create(W - 18, midY, 'vine');
-    vR.setDisplaySize(38, vineH).refreshBody();
-    vR.isDry = false; vR.breaking = false;
+      // Tile top
+      const vTop = this.bVines.create(xPos, startVY + TILE_H / 2, 'vine_tile_top');
+      vTop.setDisplaySize(38, TILE_H);
+      vTop.body.setSize(20, TILE_H, true); vTop.refreshBody();
+      vTop.isDry = false; vTop.breaking = false;
+
+      // Tiles mid
+      for (let i = 0; i < midCount; i++) {
+        const vy  = startVY + TILE_H + i * TILE_H + TILE_H / 2;
+        const vm  = this.bVines.create(xPos, vy, 'vine_tile_mid');
+        vm.setDisplaySize(38, TILE_H);
+        vm.body.setSize(20, TILE_H, true); vm.refreshBody();
+        vm.isDry = false; vm.breaking = false;
+      }
+
+      // Tile bot
+      const vBot = this.bVines.create(xPos, startVY + realH - TILE_H / 2, 'vine_tile_bot');
+      vBot.setDisplaySize(38, TILE_H);
+      vBot.body.setSize(20, TILE_H, true); vBot.refreshBody();
+      vBot.isDry = false; vBot.breaking = false;
+    };
+
+    makeLateralVine(19);
+    makeLateralVine(W - 19);
   }
 
   collectFruit(player, fruit) {
@@ -2075,6 +2187,45 @@ class BonusScene extends Phaser.Scene {
       this.pwIcon.setVisible(false);
       this.pwBarLbl.setVisible(false);
     }
+
+    // ── Animação do macaco na BonusScene ────────────────────────────
+    (() => {
+      if (!this._animTimer) this._animTimer = 0;
+      if (!this._animFrame) this._animFrame = 0;
+      if (!this._animFps)   this._animFps   = 8;
+      this._animTimer += this.game.loop.delta;
+      if (this._animTimer >= 1000 / this._animFps) {
+        this._animTimer -= 1000 / this._animFps;
+        this._animFrame = (this._animFrame + 1) % 2;
+      }
+      const vx = this.player.body.velocity.x;
+      const onGround = this.player.body.blocked.down;
+      let tex;
+      if (this.isClimbing) {
+        const vy2 = this.player.body.velocity.y;
+        if (Math.abs(vy2) > 20) {
+          this._animFps = 8;
+          tex = this._animFrame === 0 ? 'monkey_climb_0' : 'monkey_climb_1';
+        } else {
+          tex = 'monkey_climb_0';
+        }
+      } else if (!onGround) {
+        tex = 'monkey_jump';
+      } else if (Math.abs(vx) > 20) {
+        tex = this._animFrame === 0 ? 'monkey_run_0' : 'monkey_run_1';
+        this._animFps = 10;
+      } else {
+        tex = this._animFrame === 0 ? 'monkey_idle_0' : 'monkey_idle_1';
+        this._animFps = 5;
+      }
+      if (this.player.texture.key !== tex) {
+        this.player.setTexture(tex);
+        this.player.setScale(1.6);
+        this.player.body.setSize(20, 28, true);
+      }
+      if (vx < -10) this.player.setFlipX(true);
+      else if (vx > 10) this.player.setFlipX(false);
+    })();
 
     // ── Inputs ──────────────────────────────────────────────────────
     const kb = this.cursors;
