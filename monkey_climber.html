@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Monkey Climber</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #050810;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+    canvas { display: block; image-rendering: pixelated; }
+  </style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
+<script>
+const GAME_W  = 360;
+const GAME_H  = 640;
+const WORLD_H = 9_999_999; // mundo "infinito" — plataformas geradas dinamicamente
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CENA: JOGO PRINCIPAL
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+class GameScene extends Phaser.Scene {
+  constructor() { super({ key: 'GameScene' }); }
+
+  // ─── Preload: cria texturas placeholder ─────────────────────────────
+  // Quando tiver a arte pronta, troque cada bloco por:
+  //   this.load.image('player',   'assets/macaco.png')
+  //   this.load.image('platform', 'assets/plataforma.png')
+  //   this.load.image('vine',     'assets/cipo.png')
+  preload() {
+    // ═══════════════════════════════════════════════════════════════
+    //  HELPERS compartilhados
+    // ═══════════════════════════════════════════════════════════════
+    const px   = (ct,x,y,c)=>{ ct.fillStyle=c; ct.fillRect(x,y,1,1); };
+    const rect  = (ct,x,y,w,h,c)=>{ ct.fillStyle=c; ct.fillRect(x,y,w,h); };
+    const row   = (ct,y,x1,x2,c)=>{ ct.fillStyle=c; ct.fillRect(x1,y,x2-x1+1,1); };
+    const disc  = (ct,cx,cy,r,c)=>{
+      ct.fillStyle=c;
+      for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+        if(dx*dx+dy*dy<=r*r) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);
+    };
+    const mkCanvas = (w,h)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
+    const gen = (key,w,h,fn)=>{
+      const c=mkCanvas(w,h); fn(c.getContext('2d'));
+      if(this.textures.exists(key)) this.textures.remove(key);
+      this.textures.addCanvas(key,c);
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    //  MACACO — 32×32, 9 frames
+    // ═══════════════════════════════════════════════════════════════
+    const K={
+      out:'#1a0a00', fur:'#c87850', furH:'#d9966a', furD:'#8b3a1a',
+      bel:'#e8a878', eye:'#f5f0e0', pup:'#1a0a00', nos:'#8b3818',
+      vin:'#4a7820', vinH:'#6aaa40'
+    };
+    const discM=(ct,cx,cy,r,c)=>{ ct.fillStyle=c; for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++) if(dx*dx+dy*dy<=r*r) ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1); };
+    const pxM=(ct,x,y,w,h,c)=>{ ct.fillStyle=c; ct.fillRect(x,y,w,h); };
+
+    function drawRunRight(ct,frame){
+      ct.clearRect(0,0,32,32);
+      const bx=16,by=22,hx=16,hy=11;
+      // tail
+      [[bx+6,by-1],[bx+7,by-2],[bx+8,by-3],[bx+8,by-5],[bx+7,by-6],[bx+6,by-6],[bx+6,by-5]].forEach(([tx,ty])=>{pxM(ct,tx,ty,2,1,K.out);pxM(ct,tx,ty,1,1,K.fur);});
+      discM(ct,bx,by,6,K.out); discM(ct,bx,by,5,K.fur); discM(ct,bx,by+1,3,K.bel);
+      // legs
+      if(frame===0){
+        pxM(ct,bx-5,by+4,1,6,K.out); pxM(ct,bx-2,by+4,1,6,K.out); pxM(ct,bx-4,by+4,2,5,K.fur); pxM(ct,bx-4,by+9,2,1,K.out);
+        pxM(ct,bx+1,by+4,1,6,K.out); pxM(ct,bx+4,by+4,1,6,K.out); pxM(ct,bx+2,by+4,2,5,K.fur); pxM(ct,bx+2,by+9,2,1,K.out);
+      } else {
+        pxM(ct,bx-6,by+3,1,7,K.out); pxM(ct,bx-3,by+3,1,7,K.out); pxM(ct,bx-5,by+3,2,6,K.fur); pxM(ct,bx-5,by+9,2,1,K.out);
+        pxM(ct,bx+2,by+5,1,5,K.out); pxM(ct,bx+5,by+5,1,5,K.out); pxM(ct,bx+3,by+5,2,4,K.fur); pxM(ct,bx+3,by+9,2,1,K.out);
+      }
+      // arms
+      if(frame===0){
+        pxM(ct,bx-8,by-2,1,8,K.out); pxM(ct,bx-5,by-2,1,8,K.out); pxM(ct,bx-7,by-2,2,7,K.fur); pxM(ct,bx-7,by+5,2,1,K.out);
+        pxM(ct,bx+4,by-2,1,8,K.out); pxM(ct,bx+7,by-2,1,8,K.out); pxM(ct,bx+5,by-2,2,7,K.fur); pxM(ct,bx+5,by+5,2,1,K.out);
+      } else {
+        pxM(ct,bx-7,by-4,1,7,K.out); pxM(ct,bx-4,by-4,1,7,K.out); pxM(ct,bx-6,by-4,2,6,K.fur); pxM(ct,bx-6,by+2,2,1,K.out);
+        pxM(ct,bx+5,by,1,7,K.out); pxM(ct,bx+8,by,1,7,K.out); pxM(ct,bx+6,by,2,6,K.fur); pxM(ct,bx+6,by+6,2,1,K.out);
+      }
+      // ears, head, eyes, nose
+      discM(ct,hx-7,hy,3,K.out); discM(ct,hx-7,hy,2,K.fur); discM(ct,hx-7,hy,1,K.bel);
+      discM(ct,hx+7,hy,3,K.out); discM(ct,hx+7,hy,2,K.fur); discM(ct,hx+7,hy,1,K.bel);
+      discM(ct,hx,hy,7,K.out); discM(ct,hx,hy,6,K.fur); discM(ct,hx,hy+3,3,K.bel);
+      const ex1=hx-4,ex2=hx+4,ey=hy-1;
+      discM(ct,ex1,ey,3,K.out); discM(ct,ex1,ey,2,K.eye); discM(ct,ex1,ey,1,K.pup); pxM(ct,ex1,ey-2,1,1,K.eye);
+      discM(ct,ex2,ey,3,K.out); discM(ct,ex2,ey,2,K.eye); discM(ct,ex2,ey,1,K.pup); pxM(ct,ex2,ey-2,1,1,K.eye);
+      pxM(ct,hx-1,hy+2,2,1,K.nos); pxM(ct,hx-2,hy-4,2,1,K.furH);
+    }
+
+    function drawMonkey(ct,pose,frame){
+      if(pose==='runR'||pose==='runL'){
+        const tmp=mkCanvas(32,32); drawRunRight(tmp.getContext('2d'),frame);
+        ct.clearRect(0,0,32,32);
+        if(pose==='runL'){ ct.save(); ct.translate(32,0); ct.scale(-1,1); ct.drawImage(tmp,0,0); ct.restore(); }
+        else ct.drawImage(tmp,0,0);
+        return;
+      }
+      ct.clearRect(0,0,32,32);
+      let hx=16,hy=11,bx=16,by=22;
+      if(pose==='idle'&&frame===1){hy--;by--;}
+      if(pose==='jump'){hy=8;by=18;}
+      const climb=pose==='c1'||pose==='c2';
+      // No modo cipó, macaco fica centralizado — cipó real do jogo fica atrás
+      if(climb){hx=16;bx=16;}
+      if(!climb){
+        const tp=pose==='jump'
+          ?[[bx+6,by+3],[bx+7,by+5],[bx+8,by+7],[bx+7,by+8]]
+          :[[bx+6,by-1],[bx+7,by-2],[bx+8,by-3],[bx+8,by-5],[bx+7,by-6],[bx+6,by-6],[bx+6,by-5]];
+        tp.forEach(([tx,ty])=>{pxM(ct,tx,ty,2,1,K.out);pxM(ct,tx,ty,1,1,K.fur);});
+      }
+      discM(ct,bx,by,6,K.out); discM(ct,bx,by,5,K.fur); discM(ct,bx,by+1,3,K.bel);
+      if(pose==='idle'){
+        pxM(ct,bx-5,by+4,1,6,K.out); pxM(ct,bx-2,by+4,1,6,K.out); pxM(ct,bx-4,by+4,2,5,K.fur); pxM(ct,bx-4,by+9,2,1,K.out);
+        pxM(ct,bx+1,by+4,1,6,K.out); pxM(ct,bx+4,by+4,1,6,K.out); pxM(ct,bx+2,by+4,2,5,K.fur); pxM(ct,bx+2,by+9,2,1,K.out);
+      }else if(pose==='jump'){
+        pxM(ct,bx-8,by+2,6,4,K.out); pxM(ct,bx-7,by+2,4,3,K.fur);
+        pxM(ct,bx+3,by+2,6,4,K.out); pxM(ct,bx+4,by+2,4,3,K.fur);
+      }else{
+        pxM(ct,9,by+4,5,5,K.out); pxM(ct,10,by+4,3,4,K.fur); pxM(ct,10,by+8,3,1,K.out);
+        pxM(ct,15,by+4,5,5,K.out); pxM(ct,16,by+4,3,4,K.fur); pxM(ct,16,by+8,3,1,K.out);
+      }
+      if(pose==='idle'){
+        pxM(ct,bx-8,by-2,1,8,K.out); pxM(ct,bx-5,by-2,1,8,K.out); pxM(ct,bx-7,by-2,2,7,K.fur); pxM(ct,bx-7,by+5,2,1,K.out);
+        pxM(ct,bx+4,by-2,1,8,K.out); pxM(ct,bx+7,by-2,1,8,K.out); pxM(ct,bx+5,by-2,2,7,K.fur); pxM(ct,bx+5,by+5,2,1,K.out);
+      }else if(pose==='jump'){
+        pxM(ct,bx-11,by-1,5,5,K.out); pxM(ct,bx-10,by-1,3,4,K.fur);
+        pxM(ct,bx+6,by-1,5,5,K.out); pxM(ct,bx+7,by-1,3,4,K.fur);
+      }else if(pose==='c1'){
+        pxM(ct,9,hy-1,9,4,K.out); pxM(ct,10,hy,7,2,K.fur);
+        pxM(ct,9,by-1,9,4,K.out); pxM(ct,10,by,7,2,K.fur);
+      }else{
+        pxM(ct,9,hy+3,9,4,K.out); pxM(ct,10,hy+4,7,2,K.fur);
+        pxM(ct,9,by-4,9,4,K.out); pxM(ct,10,by-3,7,2,K.fur);
+      }
+      discM(ct,hx-7,hy,3,K.out); discM(ct,hx-7,hy,2,K.fur); discM(ct,hx-7,hy,1,K.bel);
+      discM(ct,hx+7,hy,3,K.out); discM(ct,hx+7,hy,2,K.fur); discM(ct,hx+7,hy,1,K.bel);
+      discM(ct,hx,hy,7,K.out); discM(ct,hx,hy,6,K.fur); discM(ct,hx,hy+3,3,K.bel);
+      const ex1=hx-4,ex2=hx+4,ey=hy-1;
+      discM(ct,ex1,ey,3,K.out); discM(ct,ex1,ey,2,K.eye); discM(ct,ex1,ey,1,K.pup); pxM(ct,ex1-1,ey-2,1,1,K.eye);
+      discM(ct,ex2,ey,3,K.out); discM(ct,ex2,ey,2,K.eye); discM(ct,ex2,ey,1,K.pup); pxM(ct,ex2-1,ey-2,1,1,K.eye);
+      pxM(ct,hx-1,hy+2,2,1,K.nos); pxM(ct,hx-2,hy-4,2,1,K.furH);
+    }
+
+    // Gera todos os frames do macaco
+    const monkeyFrames=[
+      ['monkey_idle_0','idle',0], ['monkey_idle_1','idle',1],
+      ['monkey_jump','jump',0],
+      ['monkey_climb_0','c1',0],  ['monkey_climb_1','c2',0],
+      ['monkey_run_0','runR',0],  ['monkey_run_1','runR',1],
+    ];
+    monkeyFrames.forEach(([key,pose,fr])=>{
+      gen(key,32,32,ct=>drawMonkey(ct,pose,fr));
+    });
+    // 'player' como alias do idle_0 para compatibilidade
+    gen('player',32,32,ct=>drawMonkey(ct,'idle',0));
+
+    // ═══════════════════════════════════════════════════════════════
+    //  PLATAFORMAS — sistema de tiles 16×16, 3 variantes
+    // ═══════════════════════════════════════════════════════════════
+    const PC={
+      out:'#1a0a00',
+      bk1:'#3e2a1a', bk2:'#5c3e28', bk3:'#7a5438', bkH:'#9a7050',
+      ms1:'#2a4a10', ms2:'#3a6a18', ms3:'#5a9030', msH:'#7ab848',
+    };
+
+    function drawTile(ct,type,variant){
+      ct.clearRect(0,0,16,16);
+      const bk=variant==='dark'
+        ?{d:PC.out,m:'#2e1a0a',l:PC.bk1,h:PC.bk2}
+        :{d:PC.bk1,m:PC.bk2,l:PC.bk3,h:PC.bkH};
+      const ms=variant==='mossy'
+        ?{d:'#1a3208',m:PC.ms2,l:PC.ms3,h:PC.msH}
+        :variant==='dark'
+        ?{d:PC.ms1,m:PC.ms1,l:PC.ms2,h:PC.ms2}
+        :{d:PC.ms1,m:PC.ms2,l:PC.ms3,h:PC.msH};
+      rect(ct,0,4,16,12,bk.m);
+      [6,9,12].forEach(y=>{ for(let x=0;x<16;x+=3){ ct.fillStyle=(x%6===0)?bk.d:bk.l; ct.fillRect(x,y,2,1); } });
+      if(type==='mid'){ rect(ct,7,6,3,3,bk.d); rect(ct,8,7,1,1,bk.l); }
+      row(ct,4,1,14,bk.h);
+      if(type==='left'){ rect(ct,0,4,2,12,PC.out); rect(ct,2,4,1,11,bk.d); row(ct,15,0,1,PC.out); rect(ct,0,13,2,3,PC.out); }
+      if(type==='right'){ rect(ct,14,4,2,12,PC.out); rect(ct,13,4,1,11,bk.d); row(ct,15,14,15,PC.out); rect(ct,14,13,2,3,PC.out); }
+      row(ct,14,2,13,bk.d); row(ct,15,2,13,PC.out);
+      const mossTop=variant==='mossy'?[0,1,2,3]:[0,1,2];
+      mossTop.forEach(y=>{ const c=y===0?ms.l:y===1?ms.m:ms.d; const x1=type==='left'?2:0,x2=type==='right'?13:15; row(ct,y,x1,x2,c); });
+      const bumps=type==='left'?[4,6,9,12]:type==='right'?[2,5,8,11]:[1,4,7,10,13];
+      bumps.forEach(x=>{ if(x>=0&&x<=15){ px(ct,x,0,ms.h); if(variant==='mossy'&&x>0)px(ct,x-1,0,ms.l); } });
+      if(type==='left'){ row(ct,0,2,15,PC.out); for(let y=0;y<4;y++)px(ct,2,y,PC.out); }
+      else if(type==='right'){ row(ct,0,0,13,PC.out); for(let y=0;y<4;y++)px(ct,13,y,PC.out); }
+      else row(ct,0,0,15,PC.out);
+      if(type==='mid'&&variant!=='dark'){ px(ct,4,14,ms.d);px(ct,4,15,bk.d);px(ct,11,14,ms.d);px(ct,11,15,bk.d); }
+      if(variant==='mossy'){ const drops=type==='left'?[5,10]:type==='right'?[4,9]:[3,7,12]; drops.forEach(x=>{if(x<16){px(ct,x,14,ms.m);px(ct,x,15,ms.d);}}); }
+    }
+
+    // Gera plataforma de 100px (6 tiles: left + 4 mid + right) para cada variante
+    function makePlatformTexture(key, variant, totalW=100){
+      const tileCount = Math.round(totalW/16);
+      gen(key, totalW, 16, ct=>{
+        ct.clearRect(0,0,totalW,16);
+        for(let i=0;i<tileCount;i++){
+          const type = i===0?'left':i===tileCount-1?'right':'mid';
+          const tile=mkCanvas(16,16);
+          drawTile(tile.getContext('2d'),type,variant);
+          ct.drawImage(tile,i*16,0);
+        }
+      });
+    }
+
+    makePlatformTexture('platform',      'normal', 100);
+    makePlatformTexture('platform_moss', 'mossy',  100);
+    makePlatformTexture('platform_dark', 'dark',   100);
+    // Plataforma larga para chão inicial
+    makePlatformTexture('platform_wide', 'normal', GAME_W);
+    // Bônus usa variante sombria
+    makePlatformTexture('platform_bonus','dark',   100);
+
+    // ═══════════════════════════════════════════════════════════════
+    //  CIPÓS — tiles verticais 8px wide, variantes normal e seco
+    // ═══════════════════════════════════════════════════════════════
+    const VC={
+      out:'#1a0a00',
+      vd:'#2a4a10',vm:'#3a6a18',vl:'#5a9030',vh:'#7ab848',
+      bd:'#4a3010',bm:'#6a4a20',
+      dryd:'#5a4020',drym:'#7a5a30',dryh:'#b09060',crk:'#c8a060',
+    };
+    function getVineColors(variant){
+      if(variant==='dry') return {d:VC.dryd,m:VC.drym,l:VC.dryd,h:VC.dryh,bd:VC.dryd,bm:VC.drym,leaf:false};
+      return {d:VC.vd,m:VC.vm,l:VC.vl,h:VC.vh,bd:VC.bd,bm:VC.bm,leaf:true};
+    }
+    function pV(ct,x,y,c){if(x<0||y<0||x>=ct.canvas.width||y>=ct.canvas.height)return;ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+
+    function drawVineSection(ct,type,variant,H){
+      ct.clearRect(0,0,8,H);
+      const cv=getVineColors(variant);
+      const cx=3;
+      for(let y=0;y<H;y++){
+        const twist=(y%8<4);
+        const c1=twist?cv.d:cv.bd; const c2=twist?cv.m:cv.bm;
+        pV(ct,cx-1,y,VC.out); pV(ct,cx,y,c2); pV(ct,cx+1,y,c1);
+        if(cx-2>=0)pV(ct,cx-2,y,VC.out);
+        if(cx+2<8) pV(ct,cx+2,y,VC.out);
+        if(y%4===1)pV(ct,cx,y,cv.h);
+        if(variant==='dry'&&y%6===3){pV(ct,cx-1,y,VC.crk);pV(ct,cx+1,y,VC.dryd);}
+      }
+      if(cv.leaf){
+        const leafY=type==='top'?[6,12]:type==='mid'?[2,8,14]:type==='bot'?[3]:[2,8,14];
+        leafY.forEach(y=>{
+          if(y<H){
+            pV(ct,cx-2,y,VC.out);pV(ct,cx-3,y,cv.l);pV(ct,cx-3,y+1,cv.d);
+            pV(ct,cx+2,y,VC.out);pV(ct,cx+3,y,cv.l);pV(ct,cx+3,y+1,cv.d);
+          }
+        });
+      }
+      if(type==='top'){
+        pV(ct,cx-2,0,VC.out);pV(ct,cx-1,0,cv.d);pV(ct,cx,0,cv.m);pV(ct,cx+1,0,cv.d);pV(ct,cx+2,0,VC.out);
+        pV(ct,cx-2,1,cv.d);pV(ct,cx+2,1,cv.d);pV(ct,cx-2,2,VC.out);pV(ct,cx+2,2,VC.out);
+      }
+      if(type==='bot'){
+        const tipY=H-4;
+        pV(ct,cx-1,tipY,VC.out);pV(ct,cx,tipY,cv.m);pV(ct,cx+1,tipY,VC.out);
+        pV(ct,cx,tipY+1,cv.d);pV(ct,cx-1,tipY+1,VC.out);
+        pV(ct,cx,tipY+2,cv.d);pV(ct,cx,tipY+3,VC.out);
+      }
+    }
+
+    // Gera textura de cipó de altura H (normal ou seco)
+    function makeVineTexture(key,variant,H){
+      gen(key, 22, H, ct=>{
+        ct.clearRect(0,0,22,H);
+        // top (16px) + mid tiles + bot (16px)
+        const topC=mkCanvas(8,16); drawVineSection(topC.getContext('2d'),'top',variant,16);
+        const botC=mkCanvas(8,16); drawVineSection(botC.getContext('2d'),'bot',variant,16);
+        const midH=H-32;
+        ct.drawImage(topC,7,0);
+        if(midH>0){
+          const midC=mkCanvas(8,midH); drawVineSection(midC.getContext('2d'),'mid',variant,midH);
+          ct.drawImage(midC,7,16);
+        }
+        ct.drawImage(botC,7,H-16);
+      });
+    }
+
+    makeVineTexture('vine',     'normal', 100);
+    makeVineTexture('vine_dry', 'dry',    100);
+
+    // Tiles individuais para cipós compostos (ex: cipós laterais do bônus)
+    gen('vine_tile_top', 22, 16, ct => { ct.clearRect(0,0,22,16); const c=mkCanvas(8,16); drawVineSection(c.getContext('2d'),'top','normal',16); ct.drawImage(c,7,0); });
+    gen('vine_tile_mid', 22, 16, ct => { ct.clearRect(0,0,22,16); const c=mkCanvas(8,16); drawVineSection(c.getContext('2d'),'mid','normal',16); ct.drawImage(c,7,0); });
+    gen('vine_tile_bot', 22, 16, ct => { ct.clearRect(0,0,22,16); const c=mkCanvas(8,16); drawVineSection(c.getContext('2d'),'bot','normal',16); ct.drawImage(c,7,0); });
+
+    // ── Frames de quebra do cipó seco (4 frames 8×80px) ──────────────────
+    const VC2 = {
+      out:'#1a0a00', dryd:'#5a4020', drym:'#7a5a30', dryl:'#9a7a50', dryh:'#b09060',
+      crk:'#c8a060', sk:'transparent'
+    };
+    function p2(ct,x,y,c){if(x<0||y<0||x>=8||y>=ct.canvas.height)return;ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+
+    function drawBreakFrame(ct, frame){
+      const W=8, H=80;
+      ct.clearRect(0,0,W,H);
+      const dm=VC2.drym, dd=VC2.dryd, dl=VC2.dryl, dh=VC2.dryh;
+      function rope(y1,y2,cx=3){
+        for(let y=y1;y<=y2;y++){
+          const twist=(y%8<4);
+          p2(ct,cx-1,y,VC2.out); p2(ct,cx,y,twist?dm:dd); p2(ct,cx+1,y,twist?dd:dm);
+          if(cx-2>=0)p2(ct,cx-2,y,VC2.out);
+          if(cx+2<W) p2(ct,cx+2,y,VC2.out);
+          if(y%4===1)p2(ct,cx,y,dh);
+          if(y%6===3){p2(ct,cx-1,y,VC2.crk);p2(ct,cx+1,y,dd);}
+        }
+      }
+      function topKnot(){
+        p2(ct,1,0,VC2.out);p2(ct,2,0,dd);p2(ct,3,0,dm);p2(ct,4,0,dd);p2(ct,5,0,VC2.out);
+        p2(ct,1,1,dd);p2(ct,5,1,dd);p2(ct,1,2,VC2.out);p2(ct,5,2,VC2.out);
+      }
+      if(frame===0){
+        topKnot(); rope(3,78);
+        for(let x=0;x<W;x++) p2(ct,x,40,VC2.crk);
+        p2(ct,2,39,VC2.crk); p2(ct,5,41,VC2.crk);
+        p2(ct,0,38,dh); p2(ct,7,39,dh); p2(ct,1,41,dl); p2(ct,6,38,dl);
+      } else if(frame===1){
+        topKnot(); rope(3,36);
+        p2(ct,2,37,dd); p2(ct,4,37,VC2.out); p2(ct,3,37,dl);
+        p2(ct,1,36,dh); p2(ct,5,36,dh);
+        rope(43,78,4);
+        p2(ct,2,38,dh); p2(ct,5,38,dh);
+        p2(ct,0,40,dl); p2(ct,7,40,dl); p2(ct,1,39,dh); p2(ct,6,41,dh);
+        p2(ct,3,42,VC2.crk); p2(ct,5,38,VC2.crk);
+      } else if(frame===2){
+        topKnot(); rope(3,33);
+        p2(ct,1,34,dd); p2(ct,3,34,dl); p2(ct,5,33,dh);
+        p2(ct,0,35,dh); p2(ct,6,34,dh);
+        for(let y=0;y<30;y++){
+          const offset=Math.round(y*0.12), cx=4+offset;
+          if(cx<W-1){ p2(ct,cx-1,48+y,VC2.out); p2(ct,cx,48+y,dm); p2(ct,cx+1,48+y,dd); if(cx+2<W)p2(ct,cx+2,48+y,VC2.out); }
+        }
+        p2(ct,0,37,dl); p2(ct,7,36,dh); p2(ct,2,43,VC2.crk); p2(ct,6,45,dl); p2(ct,1,47,dh);
+      } else {
+        topKnot(); rope(3,24);
+        p2(ct,1,25,dd); p2(ct,3,25,dl); p2(ct,5,24,dh);
+        p2(ct,0,26,dh); p2(ct,2,26,VC2.crk); p2(ct,4,26,dh);
+        [[1,35,3],[5,38,2],[0,44,2],[6,42,2],[2,50,3],[5,52,2],[3,58,2],[6,60,1],[1,65,2],[4,68,1]].forEach(([x,y,w])=>{
+          for(let i=0;i<w;i++) p2(ct,x+i,y,i===0?VC2.out:dl);
+        });
+        [[2,28],[4,30],[1,32],[6,33],[3,36],[7,34],[0,38],[5,40]].forEach(([x,y])=>p2(ct,x,y,dh));
+      }
+    }
+    for(let f=0;f<4;f++){
+      gen('vine_break_'+f, 22, 80, ct=>{
+        ct.clearRect(0,0,22,80);
+        const c=mkCanvas(8,80); drawBreakFrame(c.getContext('2d'),f);
+        ct.drawImage(c,7,0);
+      });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  FRUTAS — 16×16 pixel art
+    // ═══════════════════════════════════════════════════════════════
+    // Banana
+    gen('fruit_banana',24,26,ct=>{
+      ct.clearRect(0,0,24,26);
+      function bdisc(dcx,dcy,dr,c){ for(let dy=-dr;dy<=dr;dy++) for(let dx=-dr;dx<=dr;dx++) if(dx*dx+dy*dy<=dr*dr){const nx=dcx+dx|0,ny=dcy+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26){ct.fillStyle=c;ct.fillRect(nx,ny,1,1);}}}
+      function bring(rcx,rcy,rr,c){ for(let dy=-(rr+1);dy<=rr+1;dy++) for(let dx=-(rr+1);dx<=rr+1;dx++){const d2=dx*dx+dy*dy;if(d2<=(rr+1)*(rr+1)&&d2>rr*rr){const nx=rcx+dx|0,ny=rcy+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26){ct.fillStyle=c;ct.fillRect(nx,ny,1,1);}}}}
+      const cx=10,cy=11,r=6,ox=1,oy2=-3,cr=5;
+      bdisc(cx,cy,r,'#ffd600');
+      for(let dy=-cr;dy<=cr;dy++) for(let dx=-cr;dx<=cr;dx++) if(dx*dx+dy*dy<=cr*cr){const nx=cx+ox+dx|0,ny=cy+oy2+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26)ct.clearRect(nx,ny,1,1);}
+      bring(cx,cy,r,'#1a0a00');
+      for(let dy=-cr;dy<=cr;dy++) for(let dx=-cr;dx<=cr;dx++) if(dx*dx+dy*dy<=cr*cr){const nx=cx+ox+dx|0,ny=cy+oy2+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26)ct.clearRect(nx,ny,1,1);}
+      ct.fillStyle='#1a0a00';ct.fillRect(4,1,3,1);ct.fillStyle='#7a5c00';ct.fillRect(5,2,2,2);ct.fillStyle='#1a0a00';ct.fillRect(5,1,2,1);
+    });
+
+    // Manga
+    gen('fruit_manga',26,28,ct=>{
+      ct.clearRect(0,0,26,28);
+      const pxF=(x,y,c)=>{ct.fillStyle=c;ct.fillRect(x,y,1,1);};
+      const rF=(x,y,w,h,c)=>{ct.fillStyle=c;ct.fillRect(x,y,w,h);};
+      rF(7,1,2,2,'#1a0a00');rF(7,1,1,2,'#3a6a18');
+      pxF(5,2,'#5a9030');pxF(6,2,'#3a6a18');pxF(9,2,'#5a9030');pxF(10,2,'#3a6a18');
+      [[5,3],[6,3],[7,3],[8,3],[9,3],[10,3],[4,4],[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[11,4],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[5,8],[6,8],[7,8],[8,8],[9,8],[10,8],[6,9],[7,9],[8,9],[9,9],[7,10],[8,10]].forEach(([x,y])=>pxF(x,y,'#ff8c00'));
+      [[9,4],[10,4],[11,4],[10,5],[11,5],[10,6],[11,6],[9,7],[10,7]].forEach(([x,y])=>pxF(x,y,'#e66000'));
+      [[5,5],[6,5],[5,6],[6,6],[5,7],[6,7]].forEach(([x,y])=>pxF(x,y,'#ffd600'));
+      [[6,4],[7,4]].forEach(([x,y])=>pxF(x,y,'#ffe080'));
+      [[4,3],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,3],[12,4],[12,5],[12,6],[12,7],[11,8],[10,9],[9,10],[8,11],[7,11],[6,10],[5,9],[4,8],[3,7],[3,6],[3,5],[3,4]].forEach(([x,y])=>pxF(x,y,'#1a0a00'));
+    });
+
+    // Abacaxi
+    gen('fruit_abacaxi',26,30,ct=>{
+      ct.clearRect(0,0,26,30);
+      const pxF=(x,y,c)=>{ct.fillStyle=c;ct.fillRect(x,y,1,1);};
+      [[7,1],[8,1],[6,2],[7,2],[8,2],[9,2],[5,3],[6,3],[8,3],[9,3],[10,3]].forEach(([x,y])=>pxF(x,y,'#5a9030'));
+      [[7,0],[8,0],[6,1],[9,1],[5,2],[10,2],[4,3],[11,3]].forEach(([x,y])=>pxF(x,y,'#1a0a00'));
+      [[6,2],[9,2],[5,3],[10,3]].forEach(([x,y])=>pxF(x,y,'#3a6a18'));
+      [[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[5,8],[6,8],[7,8],[8,8],[9,8],[10,8],[6,9],[7,9],[8,9],[9,9]].forEach(([x,y])=>pxF(x,y,'#e6a800'));
+      [[6,5],[8,5],[10,5],[5,6],[7,6],[9,6],[11,6],[6,7],[8,7],[10,7],[7,8],[9,8]].forEach(([x,y])=>pxF(x,y,'#c88000'));
+      [[7,5],[9,5],[6,6],[8,6],[10,6],[7,7],[9,7],[8,8]].forEach(([x,y])=>pxF(x,y,'#ffd600'));
+      [[5,4],[6,4],[6,5]].forEach(([x,y])=>pxF(x,y,'#ffe080'));
+      [[4,4],[3,5],[3,6],[3,7],[4,8],[5,9],[6,10],[7,10],[8,10],[9,10],[10,9],[11,8],[12,7],[12,6],[12,5],[11,4]].forEach(([x,y])=>pxF(x,y,'#1a0a00'));
+    });
+
+    // Jabuticaba
+    gen('fruit_jabuticaba',22,22,ct=>{
+      ct.clearRect(0,0,22,22);
+      const pxF=(x,y,c)=>{ct.fillStyle=c;ct.fillRect(x,y,1,1);};
+      const dF=(cx,cy,r,c)=>{ct.fillStyle=c;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);};
+      ct.fillStyle='#1a0a00';ct.fillRect(7,2,2,4);ct.fillStyle='#5c3e28';ct.fillRect(7,2,1,4);
+      pxF(5,4,'#5c3e28');pxF(6,4,'#3e2a1a');pxF(9,4,'#5c3e28');pxF(10,5,'#3e2a1a');
+      dF(5,8,3,'#5a2a6a');dF(5,8,2,'#3a1a4a');pxF(4,7,'#8a4a9a');pxF(5,7,'#8a4a9a');pxF(4,8,'#c090d0');
+      dF(11,9,3,'#5a2a6a');dF(11,9,2,'#3a1a4a');pxF(10,8,'#8a4a9a');pxF(11,8,'#8a4a9a');pxF(10,9,'#c090d0');
+      dF(8,11,3,'#5a2a6a');dF(8,11,2,'#3a1a4a');pxF(7,10,'#8a4a9a');pxF(8,10,'#8a4a9a');pxF(7,11,'#ffffff');
+      [[2,8],[3,7],[4,6],[5,5],[6,6],[6,7],[7,7]].forEach(([x,y])=>pxF(x,y,'#1a0a00'));
+      [[8,6],[9,6],[10,6],[11,7],[12,8],[12,9],[12,10],[11,11],[10,12]].forEach(([x,y])=>pxF(x,y,'#1a0a00'));
+    });
+
+    // Pitanga
+    gen('fruit_pitanga',20,22,ct=>{
+      ct.clearRect(0,0,20,22);
+      const pxF=(x,y,c)=>{ct.fillStyle=c;ct.fillRect(x,y,1,1);};
+      ct.fillStyle='#1a0a00';ct.fillRect(7,1,2,3);ct.fillStyle='#4a3010';ct.fillRect(7,1,1,3);
+      pxF(9,2,'#5a9030');pxF(10,2,'#3a6a18');
+      [[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[5,8],[6,8],[7,8],[8,8],[9,8],[10,8],[6,9],[7,9],[8,9],[9,9]].forEach(([x,y])=>pxF(x,y,'#e02020'));
+      [[5,5],[5,6],[5,7],[5,8],[7,4],[7,5],[7,6],[7,7],[7,8],[9,4],[9,5],[9,6],[9,7],[9,8],[11,5],[11,6],[11,7]].forEach(([x,y])=>pxF(x,y,'#c00000'));
+      [[6,5],[6,6]].forEach(([x,y])=>pxF(x,y,'#ff6060'));
+      pxF(6,5,'#ff9090');
+      [[6,9],[7,9],[8,9],[9,9]].forEach(([x,y])=>pxF(x,y,'#800000'));
+      [[4,4],[3,5],[3,6],[3,7],[4,8],[5,9],[6,10],[7,10],[8,10],[9,10],[10,9],[11,8],[12,7],[12,6],[12,5],[11,4]].forEach(([x,y])=>pxF(x,y,'#1a0a00'));
+    });
+
+    // alias 'fruit' = banana
+    gen('fruit',24,26,ct=>{
+      ct.clearRect(0,0,24,26);
+      function bdisc(dcx,dcy,dr,c){ for(let dy=-dr;dy<=dr;dy++) for(let dx=-dr;dx<=dr;dx++) if(dx*dx+dy*dy<=dr*dr){const nx=dcx+dx|0,ny=dcy+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26){ct.fillStyle=c;ct.fillRect(nx,ny,1,1);}}}
+      function bring(rcx,rcy,rr,c){ for(let dy=-(rr+1);dy<=rr+1;dy++) for(let dx=-(rr+1);dx<=rr+1;dx++){const d2=dx*dx+dy*dy;if(d2<=(rr+1)*(rr+1)&&d2>rr*rr){const nx=rcx+dx|0,ny=rcy+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26){ct.fillStyle=c;ct.fillRect(nx,ny,1,1);}}}}
+      const cx=10,cy=11,r=6,ox=1,oy2=-3,cr=5;
+      bdisc(cx,cy,r,'#ffd600');
+      for(let dy=-cr;dy<=cr;dy++) for(let dx=-cr;dx<=cr;dx++) if(dx*dx+dy*dy<=cr*cr){const nx=cx+ox+dx|0,ny=cy+oy2+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26)ct.clearRect(nx,ny,1,1);}
+      bring(cx,cy,r,'#1a0a00');
+      for(let dy=-cr;dy<=cr;dy++) for(let dx=-cr;dx<=cr;dx++) if(dx*dx+dy*dy<=cr*cr){const nx=cx+ox+dx|0,ny=cy+oy2+dy|0;if(nx>=0&&ny>=0&&nx<24&&ny<26)ct.clearRect(nx,ny,1,1);}
+      ct.fillStyle='#1a0a00';ct.fillRect(4,1,3,1);ct.fillStyle='#7a5c00';ct.fillRect(5,2,2,2);
+    });
+
+    // ═══════════════════════════════════════════════════════════════
+    //  POWER-UPS — 16×16 pixel art
+    // ═══════════════════════════════════════════════════════════════
+    const pPU=(ct,x,y,c)=>{if(x<0||y<0||x>15||y>15)return;ct.fillStyle=c;ct.fillRect(x,y,1,1);};
+    const dPU=(ct,cx,cy,r,c)=>{ct.fillStyle=c;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);};
+
+    // pw_double — estrela dourada (x2 frutas)
+    gen('pw_double',28,28,ct=>{
+      ct.clearRect(0,0,28,28);
+      dPU(ct,14,14,7,'#1a0a00'); dPU(ct,14,14,6,'#c87800'); dPU(ct,14,14,5,'#ffd600'); dPU(ct,14,14,4,'#ffe840');
+      [[14,8],[15,8],[16,9],[17,10],[17,11]].forEach(([x,y])=>pPU(ct,x,y,'#fff0a0'));
+      ['#a85000'].forEach(c=>{
+        pPU(ct,9,12,c);pPU(ct,11,12,c);pPU(ct,10,13,c);pPU(ct,9,14,c);pPU(ct,11,14,c);
+        pPU(ct,13,12,c);pPU(ct,14,12,c);pPU(ct,15,12,c);pPU(ct,15,13,c);
+        pPU(ct,13,14,c);pPU(ct,14,14,c);pPU(ct,15,14,c);pPU(ct,13,15,c);
+        pPU(ct,13,16,c);pPU(ct,14,16,c);pPU(ct,15,16,c);
+      });
+      pPU(ct,7,7,'#fff0a0');pPU(ct,20,8,'#fff0a0');pPU(ct,8,20,'#ffe840');pPU(ct,19,19,'#fff0a0');
+    });
+
+    // pw_djump — diamante azul (pulo duplo)
+    gen('pw_djump',28,28,ct=>{
+      ct.clearRect(0,0,28,28);
+      dPU(ct,14,14,7,'#1a0a00'); dPU(ct,14,14,6,'#1a5008'); dPU(ct,14,14,5,'#2a8010'); dPU(ct,14,14,4,'#50c820');
+      [[13,10],[14,10],[15,11],[12,11]].forEach(([x,y])=>pPU(ct,x,y,'#a0ff50'));
+      pPU(ct,14,9,'#c8ff80');
+      const mk='#0a2a04';
+      dPU(ct,14,13,2,mk);
+      [13,14,15].forEach(x=>pPU(ct,x,15,mk));
+      [11,12].forEach(x=>pPU(ct,x,14,mk)); [16,17].forEach(x=>pPU(ct,x,14,mk));
+      [12,13].forEach(x=>pPU(ct,x,16,mk)); [15,16].forEach(x=>pPU(ct,x,16,mk));
+      pPU(ct,11,17,mk); pPU(ct,17,17,mk);
+      pPU(ct,14,18,'#1a5008');pPU(ct,13,19,'#1a5008');pPU(ct,15,19,'#1a5008');
+      pPU(ct,12,8,'#0a2a04');pPU(ct,12,7,'#0a2a04');pPU(ct,16,8,'#0a2a04');pPU(ct,16,7,'#0a2a04');pPU(ct,14,7,'#0a2a04');
+      pPU(ct,7,10,'#a0ff50');pPU(ct,20,10,'#a0ff50');pPU(ct,7,18,'#50c820');pPU(ct,20,18,'#50c820');
+    });
+
+    // pw_whip — cipó (chicote)
+    gen('pw_whip',28,28,ct=>{
+      ct.clearRect(0,0,28,28);
+      dPU(ct,14,14,7,'#1a0a00'); dPU(ct,14,14,6,'#0a2a20'); dPU(ct,14,14,5,'#103828'); dPU(ct,14,14,4,'#1a5038');
+      pPU(ct,13,10,'#2a8060');pPU(ct,14,9,'#2a8060');pPU(ct,15,10,'#2a8060');
+      const vc='#7fff00',vd='#40c000',vl='#c8ff60';
+      [[14,9],[15,9],[16,10],[17,11],[17,12],[17,13],[16,14]].forEach(([x,y])=>pPU(ct,x,y,vc));
+      [[15,15],[14,15],[13,15],[12,14],[12,13],[12,12],[13,11],[14,11]].forEach(([x,y])=>pPU(ct,x,y,vd));
+      [[15,12],[15,13],[14,13],[13,13],[13,12]].forEach(([x,y])=>pPU(ct,x,y,vl));
+      pPU(ct,17,17,'#ffd600');pPU(ct,18,17,'#ffd600');pPU(ct,19,16,'#ffd600');
+      pPU(ct,19,17,'#ffd600');pPU(ct,19,18,'#ffd600');pPU(ct,18,18,'#ffd600');
+      pPU(ct,18,19,'#ffd600');pPU(ct,17,18,'#ffd600');
+    });
+
+    // pw_slow — relógio roxo (slow time)
+    gen('pw_slow',28,28,ct=>{
+      ct.clearRect(0,0,28,28);
+      dPU(ct,14,14,7,'#1a0a00'); dPU(ct,14,14,6,'#101840'); dPU(ct,14,14,5,'#1a2870');
+      dPU(ct,14,14,4,'#2040a0'); dPU(ct,14,14,3,'#3060c0');
+      pPU(ct,13,11,'#80a8ff');pPU(ct,14,10,'#a0c0ff');pPU(ct,15,11,'#80a8ff');
+      [[14,11],[15,11],[16,12],[17,13],[17,14],[17,15],[16,16],[15,17],[14,17],[13,17],[12,16],[11,15],[11,14],[11,13],[12,12],[13,11]].forEach(([x,y])=>pPU(ct,x,y,'#c0d8ff'));
+      pPU(ct,14,14,'#ffffff');
+      pPU(ct,13,13,'#ffffff');pPU(ct,12,12,'#ffffff');
+      pPU(ct,14,13,'#e0f0ff');pPU(ct,14,12,'#e0f0ff');pPU(ct,14,11,'#e0f0ff');
+      pPU(ct,8,13,'#3060c0');pPU(ct,9,13,'#4070d0');pPU(ct,8,15,'#3060c0');pPU(ct,9,15,'#4070d0');
+      pPU(ct,19,13,'#3060c0');pPU(ct,18,13,'#4070d0');pPU(ct,19,15,'#3060c0');pPU(ct,18,15,'#4070d0');
+      pPU(ct,8,8,'#80c8ff');pPU(ct,19,8,'#80c8ff');pPU(ct,8,19,'#5090e0');pPU(ct,19,19,'#80c8ff');
+    });
+
+    // pixel invisível (para paredes)
+    gen('pixel',1,1,ct=>{ ct.clearRect(0,0,1,1); });
+  }
+
+  // ─── Create ─────────────────────────────────────────────────────────
+  create() {
+    // Fundo
+    this.add.rectangle(GAME_W/2, WORLD_H/2, GAME_W, WORLD_H, 0x0d1b2a).setDepth(-1);
+
+    // Chão (fundo do mundo — jogador que cair aqui perde)
+    const ground = this.add.rectangle(GAME_W/2, WORLD_H - 6, GAME_W, 12, 0x3d6b30, 0);
+    this.physics.add.existing(ground, true);
+
+    // ── Paredes laterais invisíveis ──────────────────────────────────
+    // O jogador não consegue sair da tela pelos lados
+    const wallL = this.add.rectangle(-5,       WORLD_H/2, 10, WORLD_H, 0x000000, 0);
+    const wallR = this.add.rectangle(GAME_W+5, WORLD_H/2, 10, WORLD_H, 0x000000, 0);
+    this.physics.add.existing(wallL, true);
+    this.physics.add.existing(wallR, true);
+
+    // ── startY precisa existir ANTES de spawnPlatforms (usada em addPlatform) ──
+    this.startY = WORLD_H - 200;
+
+    // ── Plataformas, cipós, frutas e power-ups ──────────────────────
+    this.platforms = this.physics.add.staticGroup();
+    this.vines     = this.physics.add.staticGroup();
+    this.fruits    = this.physics.add.staticGroup();
+    this.powerups  = this.physics.add.staticGroup();
+
+    // Contadores de fruta precisam existir ANTES de spawnPlatforms()
+    this.fruitCounters      = { banana:0, manga:0, abacaxi:0, pitanga:0, jabuticaba:0 };
+    this.fruitTargets       = {
+      banana:     (Math.floor(Math.random() * 2) + 4),
+      manga:      (Math.floor(Math.random() * 3) + 9),
+      abacaxi:    (Math.floor(Math.random() * 3) + 9),
+      pitanga:    (Math.floor(Math.random() * 3) + 29),
+      jabuticaba: (Math.floor(Math.random() * 3) + 48),
+    };
+    this.platsSinceAnyFruit = 3;
+
+    this.spawnPlatforms();
+
+    // ── Jogador (macaco) ─────────────────────────────────────────────
+    // Spawn acima da plataforma garantida (i=0 fica em WORLD_H-150)
+    // Aparece 50px acima dela, no terço inferior da tela
+    // startY já definido acima (antes de spawnPlatforms)
+    this.player = this.physics.add.sprite(GAME_W/2, this.startY, 'monkey_idle_0');
+    this.player.setCollideWorldBounds(false);
+    this.player.setScale(1.6);
+    // Hitbox ajustado: menor que o visual para coleta precisa
+    this.player.body.setSize(20, 28, true);
+
+    // ── Colisões ─────────────────────────────────────────────────────
+    this.physics.add.collider(this.player, ground);
+    this.physics.add.collider(this.player, wallL);
+    this.physics.add.collider(this.player, wallR);
+    this.physics.add.collider(this.player, this.platforms);
+    // Cipós: overlap (o jogador atravessa, mas pode se agarrar)
+    this.physics.add.overlap(this.player, this.vines, this.onTouchVine, null, this);
+    // Frutas: coleta ao tocar
+    this.physics.add.overlap(this.player, this.fruits, this.collectFruit, null, this);
+    // Power-ups: coleta ao tocar
+    this.physics.add.overlap(this.player, this.powerups, this.collectPowerup, null, this);
+
+    // ── Câmera ───────────────────────────────────────────────────────
+    // Só sobe — nunca volta para baixo
+    this.cameras.main.setBounds(0, 0, GAME_W, WORLD_H);
+
+    // ── Estado do jogo ───────────────────────────────────────────────
+    this.isClimbing           = false;
+    this.animFrame            = 0;     // frame atual da animação
+    this.animTimer            = 0;     // acumulador de tempo (ms)
+    this.animFps              = 8;     // frames por segundo da animação
+    this.touchedVineThisFrame = false;
+    this.currentVine          = null;  // cipó sendo segurado agora
+    this.vineAnchorX          = 0;     // X central do cipó atual
+    this.vineGrace            = 0;     // frames de graça ao agarrar
+    this.jumpsLeft            = 1;
+    this.maxJumps             = 1;   // 1 normal, 2 com pulo duplo
+    this.maxHeight            = 0;
+    this.score                = 0;   // pontuação total (pts de frutas + altura)
+    this.fruitsCollected      = 0;   // contagem de frutas (para exibição)
+    this.fruitMultiplier      = 1;   // dobro de frutas muda para 2
+
+
+    // Rolagem automática
+    this.scrollSpeed          = 35;
+    this.scrollSpeedBase      = 35;  // referência para slow time
+    this.scrollSpeedMax       = 80;
+
+    // Power-up ativo
+    this.activePowerup        = null;  // { type, endTime, label }
+    this.powerupTimer         = null;  // referência ao timer de expiração
+    this.nextPowerupY         = 0;     // Y onde o próximo power-up será gerado
+    this.whipActive      = false;  // chicote em voo?
+    this.whipSprite      = null;   // sprite rotacionado do chicote em voo
+    this.whipLine        = null;   // linha gráfica em voo
+    this.whipVine        = null;   // cipó virtual ao prender
+    this.whipAnchorX     = 0;
+    this.whipAnchorY     = 0;
+    this.whipAnchorPlatY = null;   // Y da plataforma onde prendeu
+    this.whipDirX        = 0;      // direção normalizada de disparo
+    this.whipDirY        = -1;
+
+    // Período de graça
+    this.graceFrames = 60;
+
+    // ── Seção bônus ──────────────────────────────────────────────────────
+    this.bonusThresholds  = [50, 150, 300, 500, 750, 1100, 1550, 2100];
+    this.nextBonusIdx     = 0;
+    this.bonusPlatform    = null;  // plataforma bônus ativa
+    this.bonusPlatLabel   = null;  // label sobre a plataforma
+    this.bonusReturnPlatY = null;  // Y da plataforma normal no mesmo nível
+    this.bonusReturnPlatX = null;  // X da plataforma normal
+
+    // ── Câmera: posiciona já na base do mundo para evitar bug do 1º frame ──
+    this.highestCamY = WORLD_H - GAME_H;
+    this.cameras.main.scrollY = this.highestCamY;
+
+    // ── Teclado ──────────────────────────────────────────────────────
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.wasd    = this.input.keyboard.addKeys({
+      up: 'W', left: 'A', down: 'S', right: 'D'
+    });
+    // Pause: ESC ou P
+    this.input.keyboard.on('keydown-ESC', ()=> this.pauseGame());
+    this.input.keyboard.on('keydown-P',   ()=> this.pauseGame());
+
+    // ── Touch gestual ────────────────────────────────────────────────
+    this.gesture = {
+      active:   false,   // há um dedo na tela?
+      startX:   0,
+      startY:   0,
+      x:        0,
+      y:        0,
+      velX:     0,       // velocidade atual do dedo (px/frame)
+      velY:     0,
+      jumpFired:false,   // pulo já disparado neste toque?
+      tapFired: false,   // tap curto detectado?
+      downTime: 0,
+    };
+    this.buildGestureInput();
+
+    // ── UI: HUD ──────────────────────────────────────────────────────
+    const hudStyle = { fontSize:'13px', fill:'#ffffff', fontFamily:'monospace',
+                       stroke:'#000000', strokeThickness:3 };
+    this.altText   = this.add.text(10, 10, 'Altura: 0m', hudStyle).setScrollFactor(0).setDepth(10);
+    this.fruitText = this.add.text(10, 28, 'Pts: 0',     hudStyle).setScrollFactor(0).setDepth(10);
+    const best = parseInt(localStorage.getItem('bestHeight') || '0');
+    this.bestText  = this.add.text(GAME_W - 10, 10, 'Recorde: ' + best + 'm',
+      { ...hudStyle, align:'right' }).setOrigin(1, 0).setScrollFactor(0).setDepth(10);
+
+    // Botão de pause (toque no canto superior direito)
+    const pauseBtn = this.add.text(GAME_W - 10, 44, '⏸', {
+      fontSize:'18px', stroke:'#000', strokeThickness:3
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(10).setInteractive();
+    pauseBtn.on('pointerdown', ()=> this.pauseGame());
+
+    // Barra de power-up (aparece só quando ativo)
+    this.pwBar = this.add.rectangle(GAME_W/2, GAME_H - 14, 160, 10, 0xffffff)
+      .setScrollFactor(0).setDepth(11).setVisible(false);
+    this.pwBarBg = this.add.rectangle(GAME_W/2, GAME_H - 14, 162, 12, 0x000000, 0.5)
+      .setScrollFactor(0).setDepth(10).setVisible(false);
+    this.pwLabel = this.add.text(GAME_W/2, GAME_H - 28, '', {
+      fontSize:'11px', fill:'#ffffff', fontFamily:'monospace',
+      stroke:'#000000', strokeThickness:3
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(11).setVisible(false);
+  }
+
+  // ─── Update (roda todo frame) ────────────────────────────────────────
+  update() {
+
+    // ── 1. Verifica se macaco ainda está na área do cipó ───────────────
+    if (this.isClimbing && this.currentVine) {
+      if (!this.currentVine.active) {
+        this.exitVine();
+      } else {
+        const pb  = this.player.getBounds();
+        const vb  = this.currentVine.getBounds();
+        const vCX = this.currentVine.x; // eixo X do cipó
+        // Sai se saiu horizontalmente (> 8px do eixo) OU verticalmente
+        const outH = Math.abs(this.player.x - vCX) > 8;
+        const outV = pb.top > vb.bottom || pb.bottom < vb.top;
+        if (outH || outV) this.exitVine();
+      }
+    }
+
+    // ── 2. Plataformas one-way: libera passagem por baixo ao subir ─────
+    // Desativa colisão pelo topo enquanto o jogador está subindo,
+    // assim ele atravessa a plataforma vindo de baixo
+    const subindo = this.player.body.velocity.y < -10;
+    this.platforms.children.each(p => {
+      if (p.body) p.body.checkCollision.up = !subindo;
+    });
+
+    // ── 3. Câmera: sobe com o jogador + rolagem automática ─────────────
+    const delta     = this.game.loop.delta / 1000; // segundos desde o último frame
+    // Slow Time: mantém velocidade base enquanto ativo
+    const isSlow = this.activePowerup?.type === 'slow';
+    if (isSlow) {
+      this.scrollSpeed = this.scrollSpeedBase; // congela no valor inicial
+    } else {
+      this.scrollSpeed = Math.min(this.scrollSpeed + delta * 1.1, this.scrollSpeedMax);
+    }
+
+    // A câmera deve acompanhar o jogador (se ele subir) e rolar para cima sozinha
+    const idealCamY = this.player.y - GAME_H * 0.4;
+    if (idealCamY < this.highestCamY) this.highestCamY = idealCamY;
+
+    // Rolagem automática: empurra o teto da câmera para cima
+    this.highestCamY -= this.scrollSpeed * delta;
+
+    this.cameras.main.scrollY = Phaser.Math.Linear(
+      this.cameras.main.scrollY, this.highestCamY, 0.12
+    );
+
+    // Rastreia altura máxima desta partida
+    const altM = Math.max(0, Math.floor((this.startY - this.player.y) / 40));
+    if (altM > this.maxHeight) this.maxHeight = altM;
+
+    // ── 4. Game Over: jogador caiu abaixo da tela ────────────────────
+    // Desconta período de graça antes de checar (evita falso positivo no 1º frame)
+    if (this.graceFrames > 0) { this.graceFrames--; }
+    else if (this.player.y > this.highestCamY + GAME_H + 40) {
+      // Salva recorde no localStorage
+      const prevH = parseInt(localStorage.getItem('bestHeight') || '0');
+      const prevS = parseInt(localStorage.getItem('bestScore')  || '0');
+      if (this.maxHeight > prevH) localStorage.setItem('bestHeight', this.maxHeight);
+      if (this.score     > prevS) localStorage.setItem('bestScore',  this.score);
+      // Reinicia o jogo
+      this.scene.restart();
+      return;
+    }
+
+    // ── 4b. Entrada na seção bônus: pousa na plataforma bônus ─────────
+    if (this.bonusPlatform && this.bonusPlatform.active && this.graceFrames <= 0) {
+      // Usa overlap de bounds — robusto com qualquer escala do sprite
+      const pp = this.player.getBounds();
+      const bp = this.bonusPlatform.getBounds();
+      const onTop = pp.bottom >= bp.top - 4 && pp.bottom <= bp.bottom + 8
+                 && pp.right > bp.left && pp.left < bp.right
+                 && this.player.body.blocked.down;
+      if (onTop) {
+        this.enterBonus();
+        return;
+      }
+    }
+
+    // ── 5. Remove plataformas/cipós abaixo da tela ─────────────────────
+    const limiteY = this.cameras.main.scrollY + GAME_H + 150;
+    this.platforms.children.each(p => {
+      // Não destroi a plataforma bônus pelo scroll — só ao entrar no bônus
+      if (p.isBonus) return;
+      if (p.y > limiteY) p.destroy();
+    });
+    this.vines.children.each(v     => { if (v.y > limiteY + 100) v.destroy(); });
+    this.fruits.children.each(f    => { if (f.y > limiteY)        f.destroy(); });
+    this.powerups.children.each(p   => { if (p.y > limiteY)        p.destroy(); });
+
+    // ── 5b. Gera mais plataformas quando o jogador está perto do topo gerado
+    // "topo gerado" = this.nextPlatY; gera novo lote quando restam < 2 telas
+    if (this.player.y < this.nextPlatY + GAME_H * 2) {
+      this.spawnMore();
+    }
+
+    // ── 6. Lê inputs ─────────────────────────────────────────────────
+    const kb = this.cursors;
+    const wd = this.wasd;
+    const g  = this.gesture;
+
+    // Teclado
+    const kbLeft  = kb.left.isDown  || wd.left.isDown;
+    const kbRight = kb.right.isDown || wd.right.isDown;
+    const kbUp    = kb.up.isDown    || wd.up.isDown;
+    const kbDown  = kb.down.isDown  || wd.down.isDown;
+
+    // Gesto: deriva direção do deslocamento acumulado do dedo
+    // Dead zone de 18px para evitar movimentos acidentais
+    const DEAD = 18;
+    const dx   = g.active ? (g.x - g.startX) : 0;
+    const dy   = g.active ? (g.y - g.startY) : 0;
+
+    const gLeft  = g.active && dx < -DEAD;
+    const gRight = g.active && dx >  DEAD;
+    const gUp    = g.active && dy < -DEAD;   // usado para escalar cipó
+    const gDown  = g.active && dy >  DEAD;
+
+    // Resultado final combinado
+    const goLeft  = kbLeft  || gLeft;
+    const goRight = kbRight || gRight;
+    const goUp    = kbUp    || gUp;
+    const goDown  = kbDown  || gDown;
+
+    // Pulo: teclado (borda) OU gesto de swipe rápido para cima
+    const kbJump   = Phaser.Input.Keyboard.JustDown(kb.up) || Phaser.Input.Keyboard.JustDown(wd.up);
+    const swipeUp  = g.active && g.velY < -6 && !g.jumpFired;
+    // Tap (toque rápido sem deslocamento significativo)
+    const tap      = g.tapFired;
+    if (swipeUp || tap) g.jumpFired = true;  // um pulo por toque
+    if (tap) g.tapFired = false;             // consome o tap
+    const jumpJust = kbJump || swipeUp || tap;
+
+    // ── 7. Movimentação ──────────────────────────────────────────────
+    const speed = 160;
+
+    // Detecta se o macaco está sobre plataforma com musgo
+    // Usa getBounds() para cobrir a largura real da plataforma
+    this.onMoss = false;
+    if (this.player.body.blocked.down) {
+      const pb = this.player.getBounds();
+      this.platforms.children.each(p => {
+        if (!p.isMoss || !p.active) return;
+        const tb = p.getBounds();
+        // Jogador está acima da plataforma e seus pés se sobrepõem horizontalmente
+        if (pb.right > tb.left && pb.left < tb.right &&
+            pb.bottom >= tb.top - 4 && pb.bottom <= tb.bottom + 10) {
+          this.onMoss = true;
+        }
+      });
+    }
+
+    if (this.isClimbing) {
+      // ═══ MODO CIPÓ ════════════════════════════════
+      // Cancela gravidade — o macaco flutua no cipó
+      this.player.setGravityY(-850);
+
+      // Movimento vertical livre (sobe/desce)
+      if      (goUp)   { this.player.setVelocityY(-speed); }
+      else if (goDown) { this.player.setVelocityY( speed); }
+      else             { this.player.setVelocityY(0); }
+
+      // Movimento horizontal livre dentro da área de 8px
+      // Não há barreira — o macaco pode se mover livremente
+      // A saída acontece automaticamente se sair da área (verificado no bloco 1)
+      if      (goLeft)  { this.player.setVelocityX(-speed); this.player.setFlipX(true);  }
+      else if (goRight) { this.player.setVelocityX( speed); this.player.setFlipX(false); }
+      else              { this.player.setVelocityX(0); }
+
+      // Pulo: sai do cipó com impulso para cima
+      if (jumpJust) {
+        this.exitVine();
+        this.player.setVelocityY(-430);
+        this.jumpsLeft = 0;
+      }
+
+    } else {
+      // ═══ MODO NORMAL ══════════════════════════════
+      this.player.setGravityY(0);
+
+      if (this.onMoss) {
+        // Musgo: deslize direcional — só para ao pressionar o lado contrário.
+        // Enquanto não houver input oposto, a velocidade é mantida integralmente.
+        const vx = this.player.body.velocity.x;
+        const movingRight = vx > 5;
+        const movingLeft  = vx < -5;
+
+        if (goLeft) {
+          // Pressionou esquerda: se vinha da direita, freia; senão anda normalmente
+          if (movingRight) {
+            // Freia o deslize para a direita
+            this.player.setVelocityX(vx * 0.80);
+          } else {
+            this.player.setVelocityX(-speed);
+          }
+          this.player.setFlipX(true);
+        } else if (goRight) {
+          // Pressionou direita: se vinha da esquerda, freia; senão anda normalmente
+          if (movingLeft) {
+            this.player.setVelocityX(vx * 0.80);
+          } else {
+            this.player.setVelocityX(speed);
+          }
+          this.player.setFlipX(false);
+        } else {
+          // Sem input: mantém velocidade atual (desliza indefinidamente)
+          // Só uma fricção mínima para não ser eterno em casos de velocidade muito baixa
+          this.player.setVelocityX(vx * 0.995);
+        }
+      } else {
+        if      (goLeft)  { this.player.setVelocityX(-speed); this.player.setFlipX(true);  }
+        else if (goRight) { this.player.setVelocityX( speed); this.player.setFlipX(false); }
+        else              { this.player.setVelocityX(0); }
+      }
+
+      // Recarrega pulos ao tocar plataforma/chão
+      if (this.player.body.blocked.down) this.jumpsLeft = this.maxJumps;
+
+      if (jumpJust && this.jumpsLeft > 0) {
+        this.player.setVelocityY(-430);
+        this.jumpsLeft--;
+        // Chicote: dispara na direção do input atual
+        if (this.activePowerup?.type === 'whip' && !this.whipActive && !this.whipVine) {
+          // Calcula direção: horizontal pelo input, vertical pelo input ou padrão cima
+          let dirX = goRight ? 1 : (goLeft ? -1 : 0);
+          let dirY = goDown  ? 1 : (goUp   ? -1 : -1); // padrão é sempre para cima
+          // Normaliza o vetor de direção
+          const len = Math.sqrt(dirX*dirX + dirY*dirY) || 1;
+          this.whipDirX = dirX / len;
+          this.whipDirY = dirY / len;
+          this.launchWhip();
+        }
+      }
+    }
+
+    // ── 8. Animação do macaco ────────────────────────────────────────
+    (() => {
+      const delta = this.game.loop.delta;
+      this.animTimer += delta;
+      const interval = 1000 / this.animFps;
+      if (this.animTimer >= interval) {
+        this.animTimer -= interval;
+        this.animFrame = (this.animFrame + 1) % 2;
+      }
+
+      const vx = this.player.body.velocity.x;
+      const vy = this.player.body.velocity.y;
+      const onGround = this.player.body.blocked.down;
+
+      let tex;
+      if (this.isClimbing) {
+        if (Math.abs(vy) > 20) {
+          // Só alterna frames quando está se movendo no cipó
+          this.animFps = 8;
+          tex = this.animFrame === 0 ? 'monkey_climb_0' : 'monkey_climb_1';
+        } else {
+          // Parado no cipó: frame fixo (sem animar)
+          tex = 'monkey_climb_0';
+        }
+      } else if (!onGround) {
+        tex = 'monkey_jump';
+      } else if (Math.abs(vx) > 20) {
+        tex = this.animFrame === 0 ? 'monkey_run_0' : 'monkey_run_1';
+        this.animFps = 10;
+      } else {
+        tex = this.animFrame === 0 ? 'monkey_idle_0' : 'monkey_idle_1';
+        this.animFps = 5;
+      }
+
+      if (this.player.texture.key !== tex) {
+        this.player.setTexture(tex);
+        // setTexture reseta o body — reaplica escala e hitbox
+        this.player.setScale(1.6);
+        this.player.body.setSize(20, 28, true);
+      }
+      // Flip horizontal conforme direção
+      if (vx < -10)       this.player.setFlipX(true);
+      else if (vx > 10)   this.player.setFlipX(false);
+    })();
+
+    // ── 9. UI: atualiza HUD ──────────────────────────────────────────
+    const altMDisplay = Math.max(0, Math.floor((this.startY - this.player.y) / 40));
+    this.altText.setText('Altura: ' + altMDisplay + 'm');
+    const mult = this.fruitMultiplier > 1 ? ' ×2' : '';
+    this.fruitText.setText('Pts: ' + this.score + mult);
+
+    // Barra de power-up: mostra tempo restante
+    if (this.activePowerup) {
+      const now      = this.time.now;
+      const elapsed  = now - this.activePowerup.startTime;
+      const duration = this.activePowerup.duration;
+      const ratio    = Math.max(0, 1 - elapsed / duration);
+      this.pwBar.setVisible(true).setScale(ratio, 1);
+      this.pwBarBg.setVisible(true);
+      this.pwLabel.setVisible(true).setText(this.activePowerup.label);
+      this.pwBar.setFillStyle(this.activePowerup.color);
+    } else {
+      this.pwBar.setVisible(false);
+      this.pwBarBg.setVisible(false);
+      this.pwLabel.setVisible(false);
+    }
+
+    // ── 9. Chicote: atualiza posição se em voo ───────────────────────
+    this.updateWhip();
+  }
+
+  // ─── Callback: toca um cipó ──────────────────────────────────────────
+  onTouchVine(player, vine) {
+    // Entra no cipó SOMENTE se dentro de 8px do eixo vertical
+    if (Math.abs(player.x - vine.x) > 12) return;
+
+    // Cipó seco: inicia contagem regressiva de 2s
+    if (vine.isDry && !vine.breaking) {
+      vine.breaking = true;
+      this.tweens.add({ targets: vine, x: vine.x + 2, duration: 60, yoyo: true, repeat: -1 });
+      vine.breakTimer = this.time.delayedCall(2000, () => {
+        this.tweens.killTweensOf(vine);
+        if (this.isClimbing && this.currentVine === vine) this.exitVine();
+        let breakF = 0;
+        const breakImg = this.add.image(vine.x, vine.y, 'vine_break_0')
+          .setDisplaySize(38, 80).setDepth(2);
+        this.time.addEvent({
+          delay: 70, repeat: 3,
+          callback: () => {
+            breakF++;
+            if (breakF < 4) breakImg.setTexture('vine_break_' + breakF);
+            else { breakImg.destroy(); vine.destroy(); }
+          }
+        });
+      });
+    }
+
+    // Agarra o cipó — SEM snap, SEM zerar velocidade
+    // O macaco continua com sua velocidade natural ao entrar
+    if (!this.isClimbing) {
+      this.isClimbing  = true;
+      this.currentVine = vine;
+      this.vineAnchorX = vine.x;
+    }
+  }
+
+  pauseGame() {
+    // Pause desativado nesta versão
+  }
+
+  exitVine() {
+    this.isClimbing = false;
+    this.player.setGravityY(0);
+  }
+
+  // ─── Entra na seção bônus ────────────────────────────────────────────
+  enterBonus() {
+    this.nextBonusIdx++;
+
+    // Remove a plataforma bônus e seus indicadores visuais
+    if (this.bonusPlatform) {
+      this.tweens.killTweensOf(this.bonusPlatform);
+      this.bonusPlatform.destroy();
+      this.bonusPlatform = null;
+    }
+    if (this.bonusPlatLabel) {
+      this.tweens.killTweensOf(this.bonusPlatLabel);
+      this.bonusPlatLabel.destroy();
+      this.bonusPlatLabel = null;
+    }
+    if (this.bonusPlatArrow) {
+      this.tweens.killTweensOf(this.bonusPlatArrow);
+      this.bonusPlatArrow.destroy();
+      this.bonusPlatArrow = null;
+    }
+
+    // Salva o estado completo para retornar depois
+    const savedState = {
+      playerX:         this.bonusReturnPlatX,
+      playerY:         this.bonusReturnPlatY - 40,  // acima da plataforma normal
+      highestCamY:     this.highestCamY,
+      scrollSpeed:     this.scrollSpeed,
+      maxHeight:       this.maxHeight,
+      score:           this.score,
+      fruitsCollected: this.fruitsCollected,
+      activePowerup:   this.activePowerup,
+    };
+
+    if (this.powerupTimer) this.powerupTimer.paused = true;
+
+    this.physics.pause();
+    this.scene.launch('BonusScene', { savedState, parentScene: this });
+    this.scene.pause();
+  }
+
+  // ─── Retorna da seção bônus ──────────────────────────────────────────
+  returnFromBonus(bonusScore, chosenPowerup) {
+    this.score += bonusScore || 0;
+
+    // Aplica power-up escolhido na seção bônus (sobrepõe o atual)
+    if (chosenPowerup) {
+      this.expirePowerup(true);
+      switch (chosenPowerup.type) {
+        case 'double': this.fruitMultiplier = 2; break;
+        case 'djump':  this.maxJumps = 2; this.jumpsLeft = 2; break;
+        case 'whip':   this.whipReady = true; break;
+        case 'slow':   this.scrollSpeed = this.scrollSpeedBase; break;
+      }
+      this.activePowerup = {
+        type: chosenPowerup.type, color: chosenPowerup.color,
+        label: chosenPowerup.label, duration: chosenPowerup.duration,
+        startTime: this.time.now
+      };
+      this.powerupTimer = this.time.delayedCall(chosenPowerup.duration, () => {
+        this.expirePowerup(false);
+      });
+    }
+
+    if (this.powerupTimer) this.powerupTimer.paused = false;
+    this.scene.resume();
+    this.physics.resume();
+    // Reposiciona o macaco na plataforma normal do mesmo nível
+    this.player.setPosition(this.bonusReturnPlatX, this.bonusReturnPlatY - 40);
+    this.player.setVelocity(0, 0);
+    // Reposiciona a câmera para a posição salva
+    this.cameras.main.scrollY = this.highestCamY;
+    this.graceFrames = 45;
+  }
+
+  // ─── Coleta uma fruta ────────────────────────────────────────────────
+  collectFruit(player, fruit) {
+    const base = fruit.fruitPts || 10;
+    const pts  = base * this.fruitMultiplier;
+    const fx   = fruit.x;
+    const fy   = fruit.y;
+    fruit.destroy();
+    this.score           += pts;
+    this.fruitsCollected += 1;
+    const label = '+' + pts;
+    const col   = this.fruitMultiplier > 1 ? '#ffdd00' : '#ffffff';
+    const txt   = this.add.text(fx, fy, label, {
+      fontSize: pts >= 40 ? '16px' : '13px', fill: col,
+      fontFamily: 'monospace', stroke: '#000', strokeThickness: 3
+    }).setDepth(15);
+    this.tweens.add({
+      targets: txt, y: fy - 44, alpha: 0,
+      duration: 700, ease: 'Power2',
+      onComplete: () => txt.destroy()
+    });
+
+    // Verifica se atingiu o próximo threshold de bônus
+    this.checkBonusTrigger();
+  }
+
+  // ─── Verifica se deve spawnar a plataforma bônus ────────────────────
+  checkBonusTrigger() {
+    if (this.nextBonusIdx >= this.bonusThresholds.length) return;
+    // Ponto 7: não spawna enquanto a cena estiver pausada (dentro do bônus)
+    if (this.scene.isPaused()) return;
+    const threshold = this.bonusThresholds[this.nextBonusIdx];
+    if (this.fruitsCollected >= threshold && !this.bonusPlatform) {
+      this.spawnBonusPlatform();
+    }
+  }
+
+  // ─── Cria a plataforma bônus no nível da próxima plataforma gerada ───
+  // Chamado assim que o threshold é atingido; aguarda a próxima plataforma
+  // normal para posicionar a bônus do lado oposto no mesmo Y.
+  spawnBonusPlatform() {
+    // Encontra a plataforma existente mais próxima ACIMA do jogador que tenha
+    // espaço do lado oposto para a plataforma bônus
+    let refPlat = null;
+    let minDist = Infinity;
+    this.platforms.children.each(p => {
+      if (!p.active || p.isBonus) return;
+      const dist = this.player.y - p.y;
+      // Precisa estar acima do jogador (dist > 0) e dentro da tela visível
+      if (dist > 20 && dist < 400 && dist < minDist) {
+        minDist = dist;
+        refPlat = p;
+      }
+    });
+    if (!refPlat) return;
+
+    // Plataforma bônus no MESMO Y da plataforma de referência, lado oposto
+    const refY = refPlat.y;
+    const refX = refPlat.x;
+
+    // Lado oposto: margem de 50px das bordas para garantir que seja visível
+    const bonusX = refX > GAME_W / 2
+      ? Phaser.Math.Between(20, 80)
+      : Phaser.Math.Between(GAME_W - 80, GAME_W - 20);
+
+    // Salva posição de retorno: a plataforma de referência (mesma altura)
+    this.bonusReturnPlatY = refY;
+    this.bonusReturnPlatX = refX;
+
+    // Plataforma bônus usa variante sombria (gerada em preload como 'platform_dark')
+    const bp = this.platforms.create(bonusX, refY, 'platform_dark');
+    bp.setDepth(1);
+    bp.body.checkCollision.down  = false;
+    bp.body.checkCollision.left  = false;
+    bp.body.checkCollision.right = false;
+    bp.isMoss    = false;
+    bp.isBonus   = true;
+    this.bonusPlatform = bp;
+
+    // Label piscante "⭐ BÔNUS" acima da plataforma
+    const lbl = this.add.text(bonusX, refY - 22, '⭐ BÔNUS', {
+      fontSize: '12px', fill: '#ffe033', fontFamily: 'monospace', fontStyle: 'bold',
+      stroke: '#000000', strokeThickness: 3
+    }).setOrigin(0.5).setDepth(8);
+    this.tweens.add({
+      targets: lbl, alpha: 0.2, duration: 450, yoyo: true, repeat: -1
+    });
+    this.bonusPlatLabel = lbl;
+
+    // Seta apontando para a plataforma bônus (lado da tela onde ela está)
+    const arrowX = bonusX > GAME_W / 2 ? GAME_W - 14 : 14;
+    const arrowSym = bonusX > GAME_W / 2 ? '▶' : '◀';
+    const arrowLbl = this.add.text(arrowX, refY - 6, arrowSym, {
+      fontSize: '16px', fill: '#ffe033', fontFamily: 'monospace',
+      stroke: '#000', strokeThickness: 3
+    }).setOrigin(0.5).setDepth(8);
+    this.tweens.add({
+      targets: arrowLbl,
+      x: bonusX > GAME_W / 2 ? GAME_W - 8 : 8,
+      duration: 400, yoyo: true, repeat: -1
+    });
+    // Guarda referência para destruir ao entrar
+    this.bonusPlatArrow = arrowLbl;
+  }
+
+  // ─── Gera um power-up dentro do raio de alcance da plataforma ────────
+  spawnPowerup(platX, platY) {
+    const roll = Math.random();
+    let type, key, color, label, duration;
+    if      (roll < 0.50) { type='double'; key='pw_double'; color=0xffaa00; label='×2 Frutas';       duration=15000; }
+    else if (roll < 0.70) { type='slow';   key='pw_slow';   color=0xcc88ff; label='Slow Time';       duration=15000; }
+    else if (roll < 0.90) { type='djump';  key='pw_djump';  color=0x44ddff; label='Pulo Duplo';      duration=20000; }
+    else                  { type='whip';   key='pw_whip';   color=0x88ff44; label='Chicote de Cipó';  duration=15000; }
+
+    const pos = this.reachablePos(platX, platY);
+    const x   = pos.x;
+    const y   = pos.y;
+    const pw = this.powerups.create(x, y, key);
+    pw.setScale(1.4);
+    pw.setDepth(4);      // sempre na frente das plataformas
+    pw.body.setSize(20, 20, true);
+    pw.pwType    = type;
+    pw.pwColor   = color;
+    pw.pwLabel   = label;
+    pw.pwDuration= duration;
+    pw.refreshBody();
+
+    // Nome abaixo do ícone — reposicionado para não sobrepor o sprite maior
+    const shortName = { double:'×2 FRUTA', slow:'SLOW', djump:'2× PULO', whip:'CHICOTE' }[type];
+    const lbl = this.add.text(x, y + 28, shortName, {
+      fontSize:'9px', fill:'#ffffff', fontFamily:'monospace',
+      stroke:'#000000', strokeThickness:3
+    }).setOrigin(0.5).setDepth(6);
+    pw._label = lbl;
+
+    // Efeito de bob — move ícone e label juntos
+    this.tweens.add({
+      targets: [pw, lbl], y: '-=10', duration: 900,
+      ease: 'Sine.easeInOut', yoyo: true, repeat: -1
+    });
+  }
+
+  // ─── Coleta um power-up ───────────────────────────────────────────────
+  collectPowerup(player, pw) {
+    const type     = pw.pwType;
+    const color    = pw.pwColor;
+    const label    = pw.pwLabel;
+    const duration = pw.pwDuration;
+
+    if (pw._label) pw._label.destroy();
+    pw.destroy();
+
+    // Cancela power-up anterior se houver
+    this.expirePowerup(true);
+
+    // Aplica efeito
+    switch (type) {
+      case 'double':
+        this.fruitMultiplier = 2;
+        break;
+      case 'djump':
+        this.maxJumps  = 2;
+        this.jumpsLeft = 2;
+        break;
+      case 'whip':
+        // chicote dispara a cada pulo automaticamente
+        break;
+      case 'slow':
+        this.scrollSpeed = this.scrollSpeedBase;
+        break;
+    }
+
+    this.activePowerup = {
+      type, color, label,
+      duration,
+      startTime: this.time.now
+    };
+
+    // Timer para expirar
+    this.powerupTimer = this.time.delayedCall(duration, () => {
+      this.expirePowerup(false);
+    });
+
+    // Flash de coleta
+    const txt = this.add.text(player.x, player.y - 20, label, {
+      fontSize:'14px', fill:'#ffffff', fontFamily:'monospace',
+      stroke:'#000000', strokeThickness:3
+    }).setOrigin(0.5).setDepth(20);
+    this.tweens.add({
+      targets: txt, y: player.y - 60, alpha: 0, duration: 900,
+      onComplete: () => txt.destroy()
+    });
+  }
+
+  // ─── Expira o power-up ativo ──────────────────────────────────────────
+  expirePowerup(silent = false) {
+    if (!this.activePowerup) return;
+    const type = this.activePowerup.type;
+    switch (type) {
+      case 'double': this.fruitMultiplier = 1;  break;
+      case 'djump':  this.maxJumps = 1;         break;
+      case 'whip':   this.cancelWhip(); this.whipDirX=0; this.whipDirY=-1; break;
+      case 'slow':   /* scrollSpeed volta a acelerar naturalmente */ break;
+    }
+    if (this.powerupTimer) { this.powerupTimer.remove(); this.powerupTimer = null; }
+    this.activePowerup = null;
+    if (!silent) {
+      const txt = this.add.text(GAME_W/2, GAME_H/2 - 40, 'Power-up expirou!', {
+        fontSize:'12px', fill:'#aaaaaa', fontFamily:'monospace',
+        stroke:'#000', strokeThickness:2
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(20);
+      this.tweens.add({ targets:txt, y: GAME_H/2 - 70, alpha:0, duration:1000,
+        onComplete:()=>txt.destroy() });
+    }
+  }
+
+  // ─── Chicote de cipó ──────────────────────────────────────────────────
+  // Ao pular com o chicote ativo, lança uma linha para cima.
+  // Se tocar uma plataforma, prende e o macaco sobe por ela.
+  // ─── Chicote: avança o projétil e verifica colisão ──────────────────
+  updateWhip() {
+    // ── Chicote em voo ────────────────────────────────────────────────
+    if (this.whipActive) {
+      const SPEED = 12; // px por frame
+      this.whipAnchorX += this.whipDirX * SPEED;
+      this.whipAnchorY += this.whipDirY * SPEED;
+
+      // Atualiza sprite do chicote em voo (textura vine tileada)
+      if (this.whipSprite) {
+        const dx = this.whipAnchorX - this.player.x;
+        const dy = this.whipAnchorY - (this.player.y - 10);
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const angle = Math.atan2(dy, dx);
+        this.whipSprite.setPosition(
+          this.player.x + dx/2,
+          (this.player.y - 10) + dy/2
+        );
+        this.whipSprite.setDisplaySize(38, Math.max(10, dist));
+        this.whipSprite.setRotation(angle + Math.PI/2);
+      }
+
+      // Verifica colisão com plataformas
+      let hooked = false;
+      this.platforms.children.each(plat => {
+        if (!plat.active || hooked) return;
+        const pb = plat.getBounds();
+        if (this.whipAnchorX > pb.left  && this.whipAnchorX < pb.right &&
+            this.whipAnchorY > pb.top   && this.whipAnchorY < pb.bottom + 10) {
+          hooked = true;
+          this.hookWhip(plat, this.whipAnchorX, pb.top);
+        }
+      });
+
+      // Cancela se viajou longe demais ou saiu da tela
+      if (!hooked) {
+        const dist = Phaser.Math.Distance.Between(
+          this.player.x, this.player.y, this.whipAnchorX, this.whipAnchorY
+        );
+        const offScreen = this.whipAnchorX < -20 || this.whipAnchorX > GAME_W + 20
+                       || this.whipAnchorY < this.cameras.main.scrollY - 50;
+        if (dist > GAME_H * 0.75 || offScreen) this.cancelWhip();
+      }
+      return;
+    }
+
+    // ── Cipó do chicote: remove quando macaco ultrapassa a plataforma ──────
+    if (this.whipVine && this.whipAnchorPlatY !== null) {
+      if (this.player.y < this.whipAnchorPlatY - 10) {
+        this.detachWhipVine();
+      }
+    }
+  }
+
+  // ─── Prende o chicote: cria cipó real na plataforma ────────────────────
+  // O macaco NÃO é puxado. O cipó fica pendurado na plataforma até o
+  // macaco subir acima dela. O macaco vai até o cipó e escala normalmente.
+  hookWhip(plat, anchorX, anchorY) {
+    this.whipActive = false;
+    if (this.whipSprite) { this.whipSprite.destroy(); this.whipSprite = null; }
+    if (this.whipLine)   { this.whipLine.destroy();   this.whipLine   = null; }
+
+    // Altura do cipó: da plataforma até ~120px abaixo (alcançável de baixo)
+    const VINE_LEN   = 120;
+    const vineY      = plat.y + VINE_LEN / 2;
+
+    // Cria cipó real no grupo vines — comporta-se igual a qualquer cipó
+    const vine = this.vines.create(anchorX, vineY, 'vine');
+    vine.setDisplaySize(38, VINE_LEN).setDepth(2);
+    vine.body.setSize(24, VINE_LEN, true);
+    vine.refreshBody();
+    vine.isDry      = false;
+    vine.breaking   = false;
+    vine.breakTimer = null;
+
+    // Guarda referência para remover quando macaco ultrapassar a plataforma
+    this.whipVine        = vine;
+    this.whipAnchorPlatY = plat.y;
+
+    // Flash visual para indicar que o cipó foi criado
+    const flash = this.add.text(anchorX, plat.y - 20, '🌿', { fontSize:'18px' }).setDepth(10);
+    this.tweens.add({ targets: flash, y: plat.y - 40, alpha: 0, duration: 600,
+      onComplete: () => flash.destroy() });
+  }
+
+  // ─── Remove o cipó do chicote ────────────────────────────────────────
+  detachWhipVine() {
+    if (this.whipVine && this.whipVine.active) {
+      this.tweens.killTweensOf(this.whipVine);
+      this.whipVine.destroy();
+    }
+    this.whipVine        = null;
+    this.whipAnchorPlatY = null;
+    if (this.whipLine)   { this.whipLine.destroy();   this.whipLine   = null; }
+    if (this.whipSprite) { this.whipSprite.destroy(); this.whipSprite = null; }
+  }
+
+  launchWhip() {
+    if (this.whipActive) return;
+    if (this.whipVine) this.detachWhipVine();
+    this.whipActive  = true;
+    this.whipAnchorX = this.player.x;
+    this.whipAnchorY = this.player.y - 10;
+    // Usa sprite de cipó para o projétil (vine tileada rotacionada)
+    if (this.whipLine) { this.whipLine.destroy(); this.whipLine = null; }
+    this.whipSprite = this.add.image(this.player.x, this.player.y - 10, 'vine')
+      .setDepth(4).setOrigin(0.5, 0.5);
+  }
+
+  cancelWhip() {
+    this.whipActive = false;
+    if (this.whipVine) this.detachWhipVine();
+    if (this.whipLine)   { this.whipLine.destroy();   this.whipLine   = null; }
+    if (this.whipSprite) { this.whipSprite.destroy(); this.whipSprite = null; }
+  }
+
+  // ─── GAP entre plataformas por altitude ────────────────────────────
+  getGap(y) {
+    const altM = Math.max(0, Math.floor((this.startY - y) / 40));
+    if (altM < 1000) return Phaser.Math.Between(70, 80);
+    if (altM < 2000) return Phaser.Math.Between(75, 90);
+    if (altM < 3000) return Phaser.Math.Between(80, 100);
+    return Phaser.Math.Between(85, 110);
+  }
+
+  // ─── Geração inicial de plataformas ─────────────────────────────────
+  spawnPlatforms() {
+    const LOTE        = 20;
+    const startY      = WORLD_H - 150;
+
+    this.nextPlatY      = startY;
+    this.lastAddedPlatY = startY;
+    this.nextPowerupY   = startY - 500;
+
+    // Gera o lote inicial com GAP progressivo
+    let currentY = startY;
+    for (let i = 0; i < LOTE; i++) {
+      const x = (i === 0) ? GAME_W / 2 : Phaser.Math.Between(60, GAME_W - 60);
+      this.addPlatform(x, currentY, i === 0);
+      if (i < LOTE - 1) currentY -= this.getGap(currentY);
+    }
+    this.nextPlatY = currentY; // próxima plataforma começa daqui
+  }
+
+  // ─── Adiciona uma plataforma (e talvez cipó / fruta) ─────────────────
+  addPlatform(x, y, isFirst = false) {
+    // Tamanho e GAP progressivos por faixa de altura
+    // 0-999m:    só médias + grandes (sem pequenas)
+    // 1000-1999m: médias + 20% pequenas
+    // 2000-2999m: médias + 35% pequenas
+    // 3000m+:    todos os tamanhos equitativos
+    let platW;
+    if (isFirst) {
+      platW = 96;
+    } else {
+      const altM = Math.max(0, Math.floor((this.startY - y) / 40));
+      const roll = Math.random();
+      if (altM < 1000) {
+        // Só médias e grandes
+        platW = roll < 0.60 ? 80 : 128;
+      } else if (altM < 2000) {
+        platW = roll < 0.20 ? 48 : roll < 0.70 ? 80 : 128;
+      } else if (altM < 3000) {
+        platW = roll < 0.35 ? 48 : roll < 0.75 ? 80 : 128;
+      } else {
+        platW = roll < 0.40 ? 48 : roll < 0.75 ? 80 : 128;
+      }
+    }
+
+    // Gera (ou reutiliza) textura para esse tamanho e variante
+    const hasMoss = !isFirst && Math.random() < 0.20;
+    const variant = hasMoss ? 'mossy' : 'normal';
+    const platKey = `platform_${variant}_${platW}`;
+    if (!this.textures.exists(platKey)) {
+      this._makePlatTex(platKey, variant, platW);
+    }
+    const plat = this.platforms.create(x, y, platKey);
+    plat.setDisplaySize(platW, 16).refreshBody();
+    plat.setDepth(1);
+    plat.body.checkCollision.down  = false;
+    plat.body.checkCollision.left  = false;
+    plat.body.checkCollision.right = false;
+    plat.isMoss = hasMoss;
+
+    // ── Cipó de segurança: chance base varia por tamanho da plataforma ──
+    // Pequena (48px): sempre gera se gap > 85px, chance base 25%
+    // Média  (80px): sempre gera se gap > 85px, chance base 20%
+    // Grande (128px): sempre gera se gap > 85px, chance base 15%
+    const MAX_JUMP_H  = 75;  // abaixo do pulo máximo (109px) com boa margem
+    const gap         = isFirst ? 0 : (this.lastAddedPlatY - y);
+    const needsSafety = !isFirst && gap > MAX_JUMP_H;
+    const vineChance  = platW <= 48 ? 0.20 : platW <= 80 ? 0.15 : 0.10;
+
+    if (!isFirst && (needsSafety || Math.random() < vineChance)) {
+      const h     = needsSafety ? Math.round(gap * 0.8) : Phaser.Math.Between(60, 160);
+      const isDry = Math.random() < 0.30;
+      const vKey  = isDry ? 'vine_dry' : 'vine';
+      // Cipó pode estar em qualquer ponto da plataforma (não só no centro)
+      const halfPlat = platW / 2 - 5;
+      const vineX = Phaser.Math.Between(
+        Math.round(x - halfPlat), Math.round(x + halfPlat)
+      );
+      // Cipó começa na parte inferior da plataforma e desce h pixels
+      // Centro em y + h/2 (plataforma em y, vine top em y, vine bottom em y+h)
+      const vineY = y + h / 2;
+      const vine  = this.vines.create(vineX, vineY, vKey);
+      vine.setDisplaySize(38, h).setDepth(2);
+      // Hitbox: 16px largura (8px cada lado), altura total — só overlap
+      vine.body.setSize(24, h, true);
+      vine.refreshBody();
+      vine.isDry      = isDry;
+      vine.breaking   = false;
+      vine.breakTimer = null;
+    }
+
+    this.lastAddedPlatY = y;
+
+    // Geração de frutas com raridade
+    if (!isFirst) this.spawnFruits(x, y);
+
+    // Power-up: aparece a cada ~600px de altura gerada, espaçado
+    if (!isFirst && y < this.nextPowerupY) {
+      this.spawnPowerup(x, y);
+      this.nextPowerupY = y - Phaser.Math.Between(500, 800);
+    }
+  }
+
+  // ─── Gera frutas próximas a uma plataforma ───────────────────────────
+  // Cada fruta tem seu próprio contador independente de plataformas.
+  // Entre qualquer geração de fruta, obrigatoriamente 2 plataformas ficam vazias.
+  //
+  // Banana     : a cada 4-5 plataformas, isolada,      10 pts
+  // Manga      : a cada 9-11 plataformas, isolada,     20 pts
+  // Abacaxi    : a cada 9-11 plataformas, isolado,     20 pts
+  // Pitanga    : a cada 14-15 plataformas, grupo 3-4,  10 pts
+  // Jabuticaba : a cada 17-18 plataformas, isolada,    50 pts
+  spawnFruits(platX, platY) {
+    // Incrementa todos os contadores
+    this.fruitCounters.banana++;
+    this.fruitCounters.manga++;
+    this.fruitCounters.abacaxi++;
+    this.fruitCounters.pitanga++;
+    this.fruitCounters.jabuticaba++;
+
+    // Espaço mínimo entre quaisquer duas frutas (plataformas)
+    const MIN_GAP = 2;
+    // Quantas plataformas desde a última fruta gerada (qualquer tipo)
+    this.platsSinceAnyFruit++;
+
+    // Coleta quais frutas estão prontas para aparecer
+    const ready = [];
+    if (this.fruitCounters.banana     >= this.fruitTargets.banana)     ready.push('banana');
+    if (this.fruitCounters.manga      >= this.fruitTargets.manga)      ready.push('manga');
+    if (this.fruitCounters.abacaxi    >= this.fruitTargets.abacaxi)    ready.push('abacaxi');
+    if (this.fruitCounters.pitanga    >= this.fruitTargets.pitanga)    ready.push('pitanga');
+    if (this.fruitCounters.jabuticaba >= this.fruitTargets.jabuticaba) ready.push('jabuticaba');
+
+    // Se não há nenhuma pronta ou o espaço mínimo não foi respeitado, sai
+    if (ready.length === 0 || this.platsSinceAnyFruit < MIN_GAP) return;
+
+    // Escolhe a fruta com maior prioridade (a que esperou mais em relação ao seu alvo)
+    // Isso evita que frutas se acumulem e apareçam juntas
+    let best = null, bestRatio = 0;
+    for (const type of ready) {
+      const ratio = this.fruitCounters[type] / this.fruitTargets[type];
+      if (ratio > bestRatio) { bestRatio = ratio; best = type; }
+    }
+
+    // Gera a fruta escolhida e reseta seu contador com novo alvo aleatório
+    this.platsSinceAnyFruit = 0;
+
+    if (best === 'banana') {
+      this.fruitCounters.banana  = 0;
+      this.fruitTargets.banana   = Phaser.Math.Between(4, 5);
+      const pos = this.reachablePos(platX, platY);
+      this.addFruit(pos.x, pos.y, 'fruit_banana', 10);
+
+    } else if (best === 'manga') {
+      this.fruitCounters.manga   = 0;
+      this.fruitTargets.manga    = Phaser.Math.Between(9, 11);
+      const pos = this.reachablePos(platX, platY);
+      this.addFruit(pos.x, pos.y, 'fruit_manga', 20);
+
+    } else if (best === 'abacaxi') {
+      this.fruitCounters.abacaxi = 0;
+      this.fruitTargets.abacaxi  = Phaser.Math.Between(9, 11);
+      const pos = this.reachablePos(platX, platY);
+      this.addFruit(pos.x, pos.y, 'fruit_abacaxi', 20);
+
+    } else if (best === 'pitanga') {
+      this.fruitCounters.pitanga = 0;
+      this.fruitTargets.pitanga  = Phaser.Math.Between(29, 31);
+      const count = Phaser.Math.Between(3, 4);
+      const base  = this.reachablePos(platX, platY);
+      for (let i = 0; i < count; i++) {
+        const ox = Phaser.Math.Between(-20, 20);
+        const oy = Phaser.Math.Between(-8, 8);
+        this.addFruit(
+          Phaser.Math.Clamp(base.x + ox, 16, GAME_W - 16),
+          base.y + oy,
+          'fruit_pitanga', 10
+        );
+      }
+
+    } else if (best === 'jabuticaba') {
+      this.fruitCounters.jabuticaba = 0;
+      this.fruitTargets.jabuticaba  = Phaser.Math.Between(48, 50);
+      const pos = this.reachablePos(platX, platY, true);
+      this.addFruit(pos.x, pos.y, 'fruit_jabuticaba', 50);
+    }
+  }
+
+  // ─── Cria um sprite de fruta com profundidade correta ─────────────────
+  addFruit(x, y, key, pts) {
+    const f = this.fruits.create(x, y, key);
+    f.setScale(1.8);
+    f.setDepth(4);       // sempre na frente de plataformas(1) e cipós(2)
+    f.fruitPts = pts;
+    f.refreshBody();
+    return f;
+  }
+
+  // ─── Gera textura de plataforma tileada sob demanda ─────────────────
+  _makePlatTex(key, variant, totalW) {
+    const tileCount = Math.max(2, Math.round(totalW / 16));
+    const realW = tileCount * 16;
+    const PC = {
+      out:'#1a0a00', bk1:'#3e2a1a', bk2:'#5c3e28', bk3:'#7a5438', bkH:'#9a7050',
+      ms1:'#2a4a10', ms2:'#3a6a18', ms3:'#5a9030', msH:'#7ab848',
+    };
+    const drawT = (ct, type, vnt) => {
+      ct.clearRect(0,0,16,16);
+      const bk = vnt==='dark'?{d:PC.out,m:'#2e1a0a',l:PC.bk1,h:PC.bk2}:{d:PC.bk1,m:PC.bk2,l:PC.bk3,h:PC.bkH};
+      const ms = vnt==='mossy'?{d:'#1a3208',m:PC.ms2,l:PC.ms3,h:PC.msH}:{d:PC.ms1,m:PC.ms2,l:PC.ms3,h:PC.msH};
+      const px=(x,y,c)=>{ct.fillStyle=c;ct.fillRect(x,y,1,1);};
+      const row=(y,x1,x2,c)=>{ct.fillStyle=c;ct.fillRect(x1,y,x2-x1+1,1);};
+      ct.fillStyle=bk.m; ct.fillRect(0,4,16,12);
+      [6,9,12].forEach(y=>{ for(let x=0;x<16;x+=3){ct.fillStyle=(x%6===0)?bk.d:bk.l;ct.fillRect(x,y,2,1);} });
+      if(type==='mid'){ct.fillStyle=bk.d;ct.fillRect(7,6,3,3);ct.fillStyle=bk.l;ct.fillRect(8,7,1,1);}
+      row(4,1,14,bk.h);
+      if(type==='left'){ct.fillStyle=PC.out;ct.fillRect(0,4,2,12);ct.fillStyle=bk.d;ct.fillRect(2,4,1,11);row(15,0,1,PC.out);ct.fillStyle=PC.out;ct.fillRect(0,13,2,3);}
+      if(type==='right'){ct.fillStyle=PC.out;ct.fillRect(14,4,2,12);ct.fillStyle=bk.d;ct.fillRect(13,4,1,11);row(15,14,15,PC.out);ct.fillStyle=PC.out;ct.fillRect(14,13,2,3);}
+      row(14,2,13,bk.d); row(15,2,13,PC.out);
+      const mTop=vnt==='mossy'?[0,1,2,3]:[0,1,2];
+      mTop.forEach(y=>{const c=y===0?ms.l:y===1?ms.m:ms.d;const x1=type==='left'?2:0,x2=type==='right'?13:15;row(y,x1,x2,c);});
+      const bumps=type==='left'?[4,6,9,12]:type==='right'?[2,5,8,11]:[1,4,7,10,13];
+      bumps.forEach(x=>{if(x>=0&&x<=15){px(x,0,ms.h);if(vnt==='mossy'&&x>0)px(x-1,0,ms.l);}});
+      if(type==='left'){row(0,2,15,PC.out);for(let y=0;y<4;y++)px(2,y,PC.out);}
+      else if(type==='right'){row(0,0,13,PC.out);for(let y=0;y<4;y++)px(13,y,PC.out);}
+      else row(0,0,15,PC.out);
+    };
+    const c = document.createElement('canvas'); c.width=realW; c.height=16;
+    const ct = c.getContext('2d'); ct.clearRect(0,0,realW,16);
+    for(let i=0;i<tileCount;i++){
+      const type=i===0?'left':i===tileCount-1?'right':'mid';
+      const tile=document.createElement('canvas'); tile.width=16; tile.height=16;
+      drawT(tile.getContext('2d'),type,variant);
+      ct.drawImage(tile,i*16,0);
+    }
+    this.textures.addCanvas(key,c);
+  }
+
+  // ─── Posição alcançável a partir de uma plataforma ─────────────────────
+  // Retorna um {x, y} dentro do raio de um pulo padrão.
+  reachablePos(platX, platY, hard = false) {
+    // hard=true: jabuticaba — posição mais alta e lateral (mais difícil)
+    const maxUp  = hard ? 95 : 90;
+    const minUp  = hard ? 70 : 10;
+    const fy     = platY - Phaser.Math.Between(minUp, maxUp);
+
+    // Raio horizontal: quanto mais alto o item, mais longe o macaco chega
+    //   tempo de voo até fy: t = (v - sqrt(v²-2g·dy)) / g  (aproximação)
+    const dy     = platY - fy;                          // altura acima da plat
+    const v      = 430;
+    const g      = 850;
+    const tUp    = (v - Math.sqrt(Math.max(0, v * v - 2 * g * dy))) / g;
+    const tTotal = tUp * 2;                             // sobe e desce
+    const maxDx  = Math.min(160 * tTotal, GAME_W * 0.8); // speed=160
+    const halfDx = Math.max(20, maxDx);
+
+    const minX = Math.max(16, platX - halfDx);
+    const maxX = Math.min(GAME_W - 16, platX + halfDx);
+    const fx   = Phaser.Math.Between(Math.round(minX), Math.round(maxX));
+
+    return { x: fx, y: fy };
+  }
+
+  // ─── Gera mais plataformas conforme o jogador sobe ───────────────────
+  spawnMore() {
+    const LOTE = 10;
+    for (let i = 0; i < LOTE; i++) {
+      const x = Phaser.Math.Between(60, GAME_W - 60);
+      this.addPlatform(x, this.nextPlatY);
+      this.nextPlatY -= this.getGap(this.nextPlatY);
+    }
+  }
+
+  // ─── Controle gestual (touch) ────────────────────────────────────────
+  // Swipe esquerda/direita → movimento
+  // Swipe rápido para cima / tap  → pulo
+  // Arrastar para cima no cipó    → escalar
+  // Swipe para baixo              → descer cipó
+  buildGestureInput() {
+    const g = this.gesture;
+
+    // Indicador visual: aparece só quando há toque ativo
+    this.gestureHint = this.add.text(GAME_W / 2, GAME_H - 24,
+      '← deslize para mover   ↑ swipe/tap para pular →',
+      { fontSize:'9px', fill:'rgba(255,255,255,0.35)', fontFamily:'monospace' }
+    ).setOrigin(0.5).setScrollFactor(0).setDepth(20).setVisible(false);
+
+    // Seta visual que indica direção do gesto
+    this.gestureArrow = this.add.text(GAME_W / 2, GAME_H / 2, '',
+      { fontSize:'40px' }
+    ).setOrigin(0.5).setScrollFactor(0).setDepth(20).setAlpha(0);
+
+    this.input.on('pointerdown', (p) => {
+      if (!p.wasTouch) return;
+      g.active    = true;
+      g.startX    = p.x;
+      g.startY    = p.y;
+      g.x         = p.x;
+      g.y         = p.y;
+      g.velX      = 0;
+      g.velY      = 0;
+      g.jumpFired = false;
+      g.tapFired  = false;
+      g.downTime  = Date.now();
+      this.gestureHint.setVisible(true);
+    });
+
+    this.input.on('pointermove', (p) => {
+      if (!p.wasTouch || !g.active) return;
+      g.velX = p.x - g.x;   // velocidade instantânea (px desde último evento)
+      g.velY = p.y - g.y;
+      g.x    = p.x;
+      g.y    = p.y;
+
+      // Feedback visual da direção
+      const dx = g.x - g.startX;
+      const dy = g.y - g.startY;
+      const arrow = Math.abs(dx) > Math.abs(dy)
+        ? (dx < -18 ? '◀' : dx > 18 ? '▶' : '')
+        : (dy < -18 ? '▲' : dy > 18 ? '▼' : '');
+      if (arrow) {
+        this.gestureArrow.setText(arrow).setAlpha(0.45)
+          .setPosition(g.x, g.y - 50);
+      }
+    });
+
+    this.input.on('pointerup', (p) => {
+      if (!p.wasTouch) return;
+      const held = Date.now() - (g.downTime || 0);
+      const dx   = g.x - g.startX;
+      const dy   = g.y - g.startY;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+
+      // Tap: toque curto (< 220ms) com pouco deslocamento → pulo
+      if (held < 220 && dist < 20) {
+        g.tapFired = true;
+      }
+
+      g.active = false;
+      g.velX   = 0;
+      g.velY   = 0;
+      this.gestureArrow.setAlpha(0);
+    });
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CENA: BÔNUS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+class BonusScene extends Phaser.Scene {
+  constructor() { super({ key: 'BonusScene' }); }
+
+  preload() {
+    // Usa as texturas já criadas pela GameScene
+  }
+
+  create(data) {
+    this.savedState  = data.savedState;
+    this.parentScene = data.parentScene;
+    this.bonusScore  = 0;
+    this.bonusPhase  = 'playing'; // 'playing' | 'choosing' | 'leaving'
+
+    const W = GAME_W;
+    const H = GAME_H;
+
+    // ── Fundo distinto (dourado) ─────────────────────────────────────
+    const BONUS_H = 4000; // altura interna da cena bônus
+    this.add.rectangle(W/2, BONUS_H/2, W, BONUS_H, 0x1a1200).setDepth(-10);
+    // Faixa dourada nas bordas
+    this.add.rectangle(4,   BONUS_H/2, 8, BONUS_H, 0xffe033, 0.4).setDepth(-9);
+    this.add.rectangle(W-4, BONUS_H/2, 8, BONUS_H, 0xffe033, 0.4).setDepth(-9);
+
+    // ── Física ──────────────────────────────────────────────────────
+    this.physics.world.gravity.y = 850;
+
+    // ── Grupos ──────────────────────────────────────────────────────
+    this.bPlatforms = this.physics.add.staticGroup();
+    this.bVines     = this.physics.add.staticGroup();
+    this.bFruits    = this.physics.add.staticGroup();
+    this.bPowerups  = this.physics.add.staticGroup();
+    this.bCeiling   = null;
+
+    this.buildBonusLevel(BONUS_H);
+
+    // ── Jogador ──────────────────────────────────────────────────────
+    const startPlat = this.firstPlatY;
+    this.player = this.physics.add.sprite(W/2, startPlat - 40, 'monkey_idle_0');
+    this.player.setCollideWorldBounds(false).setDepth(5);
+    this.player.setScale(1.6);
+    this.player.body.setSize(20, 28, true);
+
+    // ── Colisões ─────────────────────────────────────────────────────
+    this.physics.add.collider(this.player, this.bPlatforms);
+    this.physics.add.collider(this.player, this.bCeiling);
+    this.physics.add.overlap(this.player, this.bFruits,  this.collectFruit,  null, this);
+    this.physics.add.overlap(this.player, this.bPowerups, this.choosePowerup, null, this);
+    // Cipó: entra apenas se dentro de 8px do eixo
+    this.physics.add.overlap(this.player, this.bVines, (player, vine) => {
+      if (!this.isClimbing && Math.abs(player.x - vine.x) <= 12) {
+        this.isClimbing  = true;
+        this.currentVine = vine;
+      }
+    }, null, this);
+
+    // Paredes laterais — no bônus o jogador não pode sair
+    const wL = this.add.rectangle(-5, BONUS_H/2, 10, BONUS_H, 0, 0);
+    const wR = this.add.rectangle(W+5, BONUS_H/2, 10, BONUS_H, 0, 0);
+    this.physics.add.existing(wL, true);
+    this.physics.add.existing(wR, true);
+    this.physics.add.collider(this.player, wL);
+    this.physics.add.collider(this.player, wR);
+
+    // ── Câmera ───────────────────────────────────────────────────────
+    this.cameras.main.setBounds(0, 0, W, BONUS_H);
+    this.highestCamY = BONUS_H - H;
+    this.cameras.main.scrollY = this.highestCamY;
+
+    // ── Controles ────────────────────────────────────────────────────
+    this.cursors  = this.input.keyboard.createCursorKeys();
+    this.wasd     = this.input.keyboard.addKeys({ up:'W', left:'A', right:'D', down:'S' });
+    this.gesture  = { active:false, startX:0, startY:0, x:0, y:0,
+                      velX:0, velY:0, jumpFired:false, tapFired:false, downTime:0 };
+    this.buildGesture();
+
+    this.isClimbing  = false;
+    this.currentVine = null;
+    this.jumpsLeft   = 1;
+    this.prevJump    = false;
+    this.touchedVineThisFrame = false;
+
+    // ── HUD bônus ─────────────────────────────────────────────────
+    const hs = { fontSize:'13px', fill:'#ffe033', fontFamily:'monospace',
+                 stroke:'#000', strokeThickness:3 };
+    this.add.text(W/2, 10, '⭐ SEÇÃO BÔNUS ⭐', hs)
+      .setOrigin(0.5).setScrollFactor(0).setDepth(20);
+    this.scoreText = this.add.text(10, 28, 'Bônus: 0', hs)
+      .setScrollFactor(0).setDepth(20);
+
+    // Barra de power-up ativo (ponto 3) — igual à GameScene
+    this.pwBarBg  = this.add.rectangle(W/2, H - 14, 162, 12, 0x000000, 0.5)
+      .setScrollFactor(0).setDepth(21).setVisible(false);
+    this.pwBar    = this.add.rectangle(W/2, H - 14, 160, 10, 0xffffff)
+      .setScrollFactor(0).setDepth(22).setVisible(false);
+    this.pwIcon   = this.add.text(10, H - 24, '', {
+      fontSize:'18px'
+    }).setScrollFactor(0).setDepth(22).setVisible(false);
+    this.pwBarLbl = this.add.text(W/2, H - 28, '', {
+      fontSize:'11px', fill:'#ffffff', fontFamily:'monospace',
+      stroke:'#000', strokeThickness:3
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(22).setVisible(false);
+
+    // ── Indicador de saída na última plataforma ─────────────────────
+    this.exitIndicator = this.add.text(W/2, this.lastPlatY - 30,
+      '⬆ SAÍDA', { fontSize:'14px', fill:'#ffe033', fontFamily:'monospace',
+      stroke:'#000', strokeThickness:3 })
+      .setOrigin(0.5).setDepth(6);
+    this.tweens.add({ targets: this.exitIndicator,
+      y: this.lastPlatY - 40, duration: 600, yoyo:true, repeat:-1 });
+
+    // ── Mensagem de escolha de power-up (oculta inicialmente) ───────
+    this.chooseMsg = this.add.text(W/2, H/2, 'Escolha um Power-Up!', {
+      fontSize:'16px', fill:'#ffe033', fontFamily:'monospace', fontStyle:'bold',
+      stroke:'#000', strokeThickness:4
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(25).setVisible(false);
+    this.activePowerup = null;
+    this.powerupTimer  = null;
+  }
+
+  // ── Constrói o nível bônus ──────────────────────────────────────────
+  buildBonusLevel(BONUS_H) {
+    const W      = GAME_W;
+    const GAP    = 80;
+    const count  = Phaser.Math.Between(20, 30);
+    const startY = BONUS_H - 120;
+
+    this.firstPlatY  = startY;
+    this.pwLabels    = [];  // rastreia labels dos power-ups para destruir juntos
+
+    const PLAT_W_NORMAL = 200;
+    const PLAT_W_FULL   = W;
+
+    for (let i = 0; i < count; i++) {
+      const y        = startY - i * GAP;
+      const isLast   = i === count - 1;
+      const isPenult = i === count - 2;
+
+      let platW, x;
+      if (isLast || isPenult) {
+        platW = PLAT_W_FULL;
+        x     = W / 2;
+      } else {
+        platW = PLAT_W_NORMAL;
+        x     = Phaser.Math.Between(platW/2 + 10, W - platW/2 - 10);
+      }
+
+      // Textura da plataforma
+      // Normais: variante sombria (platform_dark tileada)
+      // Últimas duas: dourada full-width (gerada inline, única)
+      let bplatKey;
+      if (isLast || isPenult) {
+        bplatKey = 'bplat_special_' + i;
+        if (!this.textures.exists(bplatKey)) {
+          const g = this.make.graphics({ add: false });
+          g.fillStyle(0xffe033); g.fillRoundedRect(0, 0, platW, 14, 4);
+          g.fillStyle(0xffb300); g.fillRoundedRect(0, 9, platW, 5, { bl:4, br:4, tl:0, tr:0 });
+          g.generateTexture(bplatKey, platW, 14);
+          g.destroy();
+        }
+      } else {
+        // Usa platform_dark tileada para cobrir platW
+        bplatKey = 'platform_dark';
+      }
+      const key = bplatKey;
+
+      const plat = this.bPlatforms.create(x, y, key);
+      plat.setDisplaySize(platW, 14).refreshBody();
+      plat.body.checkCollision.down  = false;
+      plat.body.checkCollision.left  = false;
+      plat.body.checkCollision.right = false;
+      plat.isBonusExit   = isLast;
+      plat.isBonusPenult = isPenult;
+
+      if (isLast) {
+        this.lastPlatY = y;
+        // Teto 100px acima da última plataforma (ponto 5)
+        const ceil = this.add.rectangle(W/2, y - 100, W, 20, 0xffe033, 0.3);
+        this.physics.add.existing(ceil, true);
+        this.bCeiling = ceil;
+        continue;
+      }
+
+      // Penúltima: 4 power-ups com labels rastreáveis (ponto 3)
+      if (isPenult) {
+        this.penultY = y;
+        const pwTypes = [
+          { type:'double', key:'pw_double', color:0xffaa00, label:'×2 Frutas',  duration:15000 },
+          { type:'slow',   key:'pw_slow',   color:0xcc88ff, label:'Slow Time',  duration:15000 },
+          { type:'djump',  key:'pw_djump',  color:0x44ddff, label:'Pulo Duplo', duration:20000 },
+          { type:'whip',   key:'pw_whip',   color:0x88ff44, label:'Chicote',    duration:15000 },
+        ];
+        const positions = [W*0.2, W*0.4, W*0.6, W*0.8];
+        pwTypes.forEach((pw, idx) => {
+          const p = this.bPowerups.create(positions[idx], y - 35, pw.key);
+          p.setScale(1.4);
+          p.body.setSize(20, 20, true);
+          p.pwType = pw.type; p.pwColor = pw.color;
+          p.pwLabel = pw.label; p.pwDuration = pw.duration;
+          p.refreshBody();
+
+          const names = { double:'×2 FRUTA', slow:'SLOW', djump:'2× PULO', whip:'CHICOTE' };
+          const lbl = this.add.text(positions[idx], y - 12, names[pw.type], {
+            fontSize:'8px', fill:'#fff', fontFamily:'monospace',
+            stroke:'#000', strokeThickness:2
+          }).setOrigin(0.5).setDepth(6);
+          p._bonusLabel = lbl;
+          this.pwLabels.push(lbl);
+
+          this.tweens.add({ targets:[p, lbl], y: '-=10', duration:800,
+            ease:'Sine.easeInOut', yoyo:true, repeat:-1 });
+        });
+        continue;
+      }
+
+      // SEM cipós nas plataformas (ponto 2) — cipós laterais adicionados depois
+
+      // Uma fruta por plataforma normal
+      const fruitTypes = [
+        { key:'fruit_banana', pts:10 }, { key:'fruit_manga',   pts:20 },
+        { key:'fruit_abacaxi', pts:20 }, { key:'fruit_pitanga', pts:10 },
+        { key:'fruit_jabuticaba', pts:50 }
+      ];
+      const ft = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+      const fx = Phaser.Math.Between(Math.max(16, x - 80), Math.min(W-16, x + 80));
+      const fy = y - Phaser.Math.Between(15, 60);
+      const fr = this.bFruits.create(fx, fy, ft.key);
+      fr.setScale(1.8).setDepth(4); fr.fruitPts = ft.pts; fr.refreshBody();
+    }
+
+    // Cipós laterais: do topo da fase até a penúltima plataforma (não a última)
+    // penultY já foi definido acima ao criar a penúltima plataforma
+    const topY  = startY - (count - 3) * GAP - 40; // para antes da penúltima
+    const vineH = startY - topY + 80;
+    const midY  = topY + vineH / 2;
+
+    // Cipó lateral composto por tiles: top + N×mid + bot
+    // Cada tile é 16px de altura; o cipó tem hitbox de 20px de largura
+    const TILE_H = 16;
+    const makeLateralVine = (xPos) => {
+      const midCount = Math.max(0, Math.floor((vineH - TILE_H * 2) / TILE_H));
+      const realH    = TILE_H * (2 + midCount);
+      const startVY  = midY - realH / 2;
+
+      // Tile top
+      const vTop = this.bVines.create(xPos, startVY + TILE_H / 2, 'vine_tile_top');
+      vTop.setDisplaySize(38, TILE_H);
+      vTop.body.setSize(24, TILE_H, true); vTop.refreshBody();
+      vTop.isDry = false; vTop.breaking = false;
+
+      // Tiles mid
+      for (let i = 0; i < midCount; i++) {
+        const vy  = startVY + TILE_H + i * TILE_H + TILE_H / 2;
+        const vm  = this.bVines.create(xPos, vy, 'vine_tile_mid');
+        vm.setDisplaySize(38, TILE_H);
+        vm.body.setSize(24, TILE_H, true); vm.refreshBody();
+        vm.isDry = false; vm.breaking = false;
+      }
+
+      // Tile bot
+      const vBot = this.bVines.create(xPos, startVY + realH - TILE_H / 2, 'vine_tile_bot');
+      vBot.setDisplaySize(38, TILE_H);
+      vBot.body.setSize(24, TILE_H, true); vBot.refreshBody();
+      vBot.isDry = false; vBot.breaking = false;
+    };
+
+    makeLateralVine(19);
+    makeLateralVine(W - 19);
+  }
+
+  collectFruit(player, fruit) {
+    const base = fruit.fruitPts || 10;
+    const mult = this.parentScene.fruitMultiplier || 1;
+    const pts  = base * mult;
+    const fx   = fruit.x; const fy = fruit.y;
+    fruit.destroy();
+    this.bonusScore += pts;
+    this.scoreText.setText('Bônus: ' + this.bonusScore);
+
+    // Ponto 6: conta normalmente no total da partida
+    this.parentScene.score           += pts;
+    this.parentScene.fruitsCollected += 1;
+    // Verifica se atingiu novo threshold de bônus (será processado ao retornar)
+    this.parentScene.checkBonusTrigger();
+
+    const txt = this.add.text(fx, fy, '+'+pts, {
+      fontSize:'13px', fill:'#ffe033', fontFamily:'monospace',
+      stroke:'#000', strokeThickness:3
+    }).setDepth(15);
+    this.tweens.add({ targets:txt, y:fy-40, alpha:0, duration:700,
+      onComplete:()=>txt.destroy() });
+  }
+
+  choosePowerup(player, pw) {
+    if (this.bonusPhase !== 'playing') return;
+    // Remove todos os outros power-ups E seus labels (ponto 3)
+    this.bPowerups.children.each(p => {
+      if (p !== pw) {
+        if (p._bonusLabel) { this.tweens.killTweensOf(p._bonusLabel); p._bonusLabel.destroy(); }
+        p.destroy();
+      }
+    });
+    const chosen = {
+      type: pw.pwType, color: pw.pwColor,
+      label: pw.pwLabel, duration: pw.pwDuration
+    };
+    // Destroi label do escolhido também
+    if (pw._bonusLabel) { this.tweens.killTweensOf(pw._bonusLabel); pw._bonusLabel.destroy(); }
+    pw.destroy();
+    this.chosenPowerup = chosen;
+    this.chooseMsg.setVisible(false);
+    this.bonusPhase = 'chosen';
+  }
+
+  // ── Overlap com plataforma de saída ───────────────────────────────────
+  checkExit() {
+    if (this.bonusPhase === 'leaving') return;
+    const pb = this.player;
+    if (pb.body.blocked.down && Math.abs(pb.y - this.lastPlatY) < 30) {
+      this.bonusPhase = 'leaving';
+      this.leaveBonusZone();
+    }
+  }
+
+  leaveBonusZone() {
+    this.physics.pause();
+    const flash = this.add.rectangle(GAME_W/2, GAME_H/2, GAME_W, GAME_H, 0xffe033, 0)
+      .setScrollFactor(0).setDepth(50);
+    this.tweens.add({
+      targets: flash, alpha: 0.8, duration: 400, yoyo: true,
+      onComplete: () => {
+        flash.destroy();
+        // Passa power-up escolhido e pontuação para a GameScene
+        const gs = this.parentScene;
+        gs.returnFromBonus(this.bonusScore, this.chosenPowerup);
+        this.scene.stop();
+      }
+    });
+  }
+
+  update() {
+    // ── Verifica se ainda está na área do cipó ───────────────────────
+    if (this.isClimbing && this.currentVine) {
+      if (!this.currentVine.active) {
+        this.isClimbing = false; this.player.setGravityY(0);
+        this.currentVine = null;
+      } else {
+        const pb  = this.player.getBounds();
+        const vb  = this.currentVine.getBounds();
+        const outH = Math.abs(this.player.x - this.currentVine.x) > 12;
+        const outV = pb.top > vb.bottom || pb.bottom < vb.top;
+        if (outH || outV) {
+          this.isClimbing = false; this.player.setGravityY(0);
+          this.currentVine = null;
+        }
+      }
+    }
+
+    // Câmera só sobe
+    const idealY = this.player.y - GAME_H * 0.4;
+    if (idealY < this.highestCamY) this.highestCamY = idealY;
+    this.cameras.main.scrollY = Phaser.Math.Linear(
+      this.cameras.main.scrollY, this.highestCamY, 0.12
+    );
+
+    // Ponto 4: game over se cair abaixo da câmera
+    if (this.player.y > this.cameras.main.scrollY + GAME_H + 60) {
+      // Retorna ao jogo principal com game over
+      this.scene.stop();
+      this.parentScene.scene.restart();
+      return;
+    }
+
+    // Verifica saída pela última plataforma
+    this.checkExit();
+
+    // Mostrar msg de escolha quando na penúltima plataforma
+    if (this.bonusPhase === 'playing' &&
+        this.player.y < this.penultY + 60 &&
+        this.bPowerups.getLength() > 0) {
+      this.chooseMsg.setVisible(true);
+    }
+
+    // Atualiza barra de power-up ativo (ponto 3)
+    if (this.activePowerup) {
+      const elapsed = this.time.now - this.activePowerup.startTime;
+      const ratio   = Math.max(0, 1 - elapsed / this.activePowerup.duration);
+      const icons   = { double:'⭐', slow:'⏱', djump:'💎', whip:'〜' };
+      this.pwBarBg.setVisible(true);
+      this.pwBar.setVisible(true).setScale(ratio, 1).setFillStyle(this.activePowerup.color);
+      this.pwIcon.setVisible(true).setText(icons[this.activePowerup.type] || '★');
+      this.pwBarLbl.setVisible(true).setText(this.activePowerup.label);
+    } else {
+      this.pwBarBg.setVisible(false);
+      this.pwBar.setVisible(false);
+      this.pwIcon.setVisible(false);
+      this.pwBarLbl.setVisible(false);
+    }
+
+    // ── Animação do macaco na BonusScene ────────────────────────────
+    (() => {
+      if (!this._animTimer) this._animTimer = 0;
+      if (!this._animFrame) this._animFrame = 0;
+      if (!this._animFps)   this._animFps   = 8;
+      this._animTimer += this.game.loop.delta;
+      if (this._animTimer >= 1000 / this._animFps) {
+        this._animTimer -= 1000 / this._animFps;
+        this._animFrame = (this._animFrame + 1) % 2;
+      }
+      const vx = this.player.body.velocity.x;
+      const onGround = this.player.body.blocked.down;
+      let tex;
+      if (this.isClimbing) {
+        const vy2 = this.player.body.velocity.y;
+        if (Math.abs(vy2) > 20) {
+          this._animFps = 8;
+          tex = this._animFrame === 0 ? 'monkey_climb_0' : 'monkey_climb_1';
+        } else {
+          tex = 'monkey_climb_0';
+        }
+      } else if (!onGround) {
+        tex = 'monkey_jump';
+      } else if (Math.abs(vx) > 20) {
+        tex = this._animFrame === 0 ? 'monkey_run_0' : 'monkey_run_1';
+        this._animFps = 10;
+      } else {
+        tex = this._animFrame === 0 ? 'monkey_idle_0' : 'monkey_idle_1';
+        this._animFps = 5;
+      }
+      if (this.player.texture.key !== tex) {
+        this.player.setTexture(tex);
+        this.player.setScale(1.6);
+        this.player.body.setSize(20, 28, true);
+      }
+      if (vx < -10) this.player.setFlipX(true);
+      else if (vx > 10) this.player.setFlipX(false);
+    })();
+
+    // ── Inputs ──────────────────────────────────────────────────────
+    const kb = this.cursors;
+    const wd = this.wasd;
+    const g  = this.gesture;
+    const DEAD = 18;
+    const dx = g.active ? (g.x - g.startX) : 0;
+    const dy = g.active ? (g.y - g.startY) : 0;
+
+    const goLeft  = kb.left.isDown  || wd.left.isDown  || (g.active && dx < -DEAD);
+    const goRight = kb.right.isDown || wd.right.isDown || (g.active && dx >  DEAD);
+    const goUp    = kb.up.isDown    || wd.up.isDown    || (g.active && dy < -DEAD);
+    const goDown  = kb.down.isDown  || wd.down.isDown  || (g.active && dy >  DEAD);
+
+    const kbJump  = Phaser.Input.Keyboard.JustDown(kb.up) || Phaser.Input.Keyboard.JustDown(wd.up);
+    const swipeUp = g.active && g.velY < -6 && !g.jumpFired;
+    const tap     = g.tapFired;
+    if (swipeUp || tap) g.jumpFired = true;
+    if (tap) g.tapFired = false;
+    const jumpJust = kbJump || swipeUp || tap;
+
+    const speed = 160;
+    if (this.isClimbing) {
+      // ═══ MODO CIPÓ — mesmo comportamento do jogo principal ════════
+      this.player.setGravityY(-850);
+      // Vertical livre
+      if      (goUp)   this.player.setVelocityY(-speed);
+      else if (goDown) this.player.setVelocityY( speed);
+      else             this.player.setVelocityY(0);
+      // Horizontal livre dentro dos 8px (saída automática pelo check acima)
+      if      (goLeft)  { this.player.setVelocityX(-speed); this.player.setFlipX(true);  }
+      else if (goRight) { this.player.setVelocityX( speed); this.player.setFlipX(false); }
+      else              { this.player.setVelocityX(0); }
+      // Pulo sai do cipó
+      if (jumpJust) {
+        this.isClimbing = false; this.currentVine = null;
+        this.player.setGravityY(0); this.player.setVelocityY(-430);
+      }
+    } else {
+      this.player.setGravityY(0);
+      if      (goLeft)  { this.player.setVelocityX(-speed); this.player.setFlipX(true);  }
+      else if (goRight) { this.player.setVelocityX( speed); this.player.setFlipX(false); }
+      else              { this.player.setVelocityX(0); }
+      if (this.player.body.blocked.down) this.jumpsLeft = 1;
+      if (jumpJust && this.jumpsLeft > 0) { this.player.setVelocityY(-430); this.jumpsLeft--; }
+    }
+
+    // Cipó: agarrar ao sobrepor
+    if (this.touchedVineThisFrame && !this.isClimbing) {
+      this.isClimbing = true;
+      this.player.setVelocityY(0);
+    }
+  }
+
+  buildGesture() {
+    const g = this.gesture;
+    this.input.on('pointerdown', p => {
+      if (!p.wasTouch) return;
+      g.active=true; g.startX=p.x; g.startY=p.y; g.x=p.x; g.y=p.y;
+      g.velX=0; g.velY=0; g.jumpFired=false; g.tapFired=false; g.downTime=Date.now();
+    });
+    this.input.on('pointermove', p => {
+      if (!p.wasTouch || !g.active) return;
+      g.velX=p.x-g.x; g.velY=p.y-g.y; g.x=p.x; g.y=p.y;
+    });
+    this.input.on('pointerup', p => {
+      if (!p.wasTouch) return;
+      const held = Date.now()-(g.downTime||0);
+      const dist = Math.sqrt((g.x-g.startX)**2+(g.y-g.startY)**2);
+      if (held < 220 && dist < 20) g.tapFired = true;
+      g.active=false; g.velX=0; g.velY=0;
+    });
+  }
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  HELPERS DE DESENHO (compartilhados pelas cenas de UI)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function uiPx(ct,x,y,c){ct.fillStyle=c;ct.fillRect(x,y,1,1);}
+function uiRect(ct,x,y,w,h,c){ct.fillStyle=c;ct.fillRect(x,y,w,h);}
+function uiDisc(ct,cx,cy,r,c){ct.fillStyle=c;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)ct.fillRect((cx+dx)|0,(cy+dy)|0,1,1);}
+
+function drawUIBg(ct,W,H){
+  uiRect(ct,0,0,W,H*0.4,'#0d2040');
+  uiRect(ct,0,H*0.15,W,H*0.25,'#1a3a5c');
+  uiRect(ct,0,H*0.55,W,H*0.45,'#0e2008');
+  uiRect(ct,0,H*0.45,W,H*0.15,'#1a3a10');
+  [[20,12],[50,8],[90,20],[140,6],[200,14],[250,9],[280,18],[35,30],[110,25],[175,18],[230,28]].forEach(([x,y])=>{
+    uiPx(ct,x,y,'#c0d0f0');uiPx(ct,x+1,y,'#e0ecff');
+  });
+  uiDisc(ct,240,45,12,'#c0d0f0');uiDisc(ct,234,42,9,'#1a3a5c');
+}
+
+function drawVineDeco(ct,W,H,flip){
+  for(let y=0;y<H;y+=2){
+    const x=flip?W-4:3,wave=Math.round(Math.sin(y/18)*2);
+    uiPx(ct,x+wave,y,y%16<8?'#2d6a18':'#1a4010');
+    uiPx(ct,x+wave+1,y,'#3a8020');
+    if(y%24===0){
+      const lx=flip?x+wave-3:x+wave+2;
+      uiRect(ct,lx,y,4,2,'#4a9028');uiRect(ct,lx+1,y,2,1,'#7ab848');
+    }
+  }
+}
+
+function drawLogo(ct,cx,y,scale=1){
+  ct.save();
+  ct.shadowColor='#1a0a00';ct.shadowOffsetX=3*scale;ct.shadowOffsetY=3*scale;ct.shadowBlur=0;
+  ct.font=`bold ${Math.round(18*scale)}px 'Press Start 2P', monospace`;
+  ct.fillStyle='#ffd600';ct.textAlign='center';ct.fillText('MONKEY',cx,y);
+  ct.font=`bold ${Math.round(14*scale)}px 'Press Start 2P', monospace`;
+  ct.fillStyle='#7fff00';ct.shadowOffsetX=2*scale;ct.shadowOffsetY=2*scale;
+  ct.fillText('CLIMBER',cx,y+24*scale);
+  ct.restore();
+  // corner stars
+  const stars=[[cx-100*scale,y-18*scale],[cx+100*scale,y-18*scale],[cx-100*scale,y+12*scale],[cx+100*scale,y+12*scale]];
+  stars.forEach(([sx,sy])=>{
+    uiRect(ct,sx,sy,4*scale,4*scale,'#ffd600');
+    uiRect(ct,sx+scale,sy+scale,2*scale,2*scale,'#fff0a0');
+  });
+}
+
+function drawLeafCorner(ct,x,y,rot){
+  ct.save();ct.translate(x+10,y+10);ct.rotate(rot*Math.PI/2);ct.translate(-10,-10);
+  [[0,0],[1,0],[0,1],[2,0],[0,2],[3,0],[1,1],[0,3],[4,0],[2,1],[1,2],[0,4],
+   [3,1],[2,2],[1,3],[0,5],[4,1],[3,2],[2,3],[1,4],[0,6],[4,2],[3,3],[2,4],[1,5]
+  ].forEach(([px,py])=>uiPx(ct,px,py,px+py<3?'#7ab848':px+py<5?'#4a9028':'#2d6a18'));
+  ct.restore();
+}
+
+// Painel de madeira: retângulo com bordas chanfradas e textura de grão
+function drawWoodPanel(ct,x,y,w,h){
+  // Sombra
+  ct.fillStyle='rgba(0,0,0,0.4)';ct.fillRect(x+4,y+4,w,h);
+  // Corpo
+  uiRect(ct,x,y,w,h,'#5c3e28');
+  // Grão horizontal
+  ct.fillStyle='rgba(0,0,0,0.04)';
+  for(let i=0;i<h;i+=19)ct.fillRect(x,y+i,w,1);
+  // Borda clara (topo/esquerda)
+  ct.fillStyle='#7a5438';
+  ct.fillRect(x,y,w,2);ct.fillRect(x,y,2,h);
+  // Borda escura (baixo/direita)
+  ct.fillStyle='#3e2a1a';
+  ct.fillRect(x,y+h-2,w,2);ct.fillRect(x+w-2,y,2,h);
+  // Outline
+  ctx_strokeRect(ct,x,y,w,h,'#1a0a00',1);
+  // Cantos de folha
+  drawLeafCorner(ct,x-2,y-2,0);
+  drawLeafCorner(ct,x+w-18,y-2,1);
+  drawLeafCorner(ct,x+w-18,y+h-18,2);
+  drawLeafCorner(ct,x-2,y+h-18,3);
+}
+
+function ctx_strokeRect(ct,x,y,w,h,color,lw){
+  ct.strokeStyle=color;ct.lineWidth=lw;ct.strokeRect(x+0.5,y+0.5,w-1,h-1);
+}
+
+// Botão de madeira
+function drawWoodBtn(ct,x,y,w,h,label,green=false){
+  const bg=green?'#2d6a18':'#6a4830';
+  const tl=green?'#5a9a30':'#9a7050';
+  const br=green?'#1a3a10':'#3e2a1a';
+  uiRect(ct,x,y,w,h,bg);
+  ct.fillStyle=tl;ct.fillRect(x,y,w,2);ct.fillRect(x,y,2,h);
+  ct.fillStyle=br;ct.fillRect(x,y+h-3,w,3);ct.fillRect(x+w-2,y,2,h);
+  ctx_strokeRect(ct,x,y,w,h,'#1a0a00',1);
+  ct.font="bold 8px 'Press Start 2P',monospace";
+  ct.fillStyle=green?'#c8ff80':'#fef9ec';
+  ct.textAlign='center';ct.textBaseline='middle';
+  ct.fillText(label,x+w/2,y+h/2);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CENA: MENU PRINCIPAL
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CONFIGURAÇÃO PHASER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Cena vazia — apenas aguarda o clique em Jogar
+// ── Phaser config ─────────────────────────────────────────────
+new Phaser.Game({
+  type:            Phaser.AUTO,
+  width:           GAME_W,
+  height:          GAME_H,
+  backgroundColor: '#050810',
+  physics: {
+    default: 'arcade',
+    arcade:  { gravity: { y: 850 }, debug: false }
+  },
+  scene: [GameScene, BonusScene]
+});
+</script>
+</body>
+</html>

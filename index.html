@@ -30,6 +30,7 @@
   justify-content: center;
   z-index: 1000;
   pointer-events: none;
+  background: transparent;
 }
 #ui-root.active { pointer-events: all; }
 
@@ -40,12 +41,13 @@
 }
 .ui-screen.on { display: block; }
 
-/* phone-like container matching GAME_W x GAME_H */
+/* Cobre exatamente o canvas do Phaser (GAME_W x GAME_H = 360x640) */
 .ui-wrap {
   position: relative;
-  width: 320px;
-  height: 568px;
+  width: 360px;
+  height: 640px;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 /* jungle background */
@@ -53,6 +55,23 @@
   width: 100%; height: 100%;
   background: linear-gradient(180deg,#0d2040 0%,#1a3a5c 35%,#1a3a10 70%,#0e2008 100%);
   position: relative; overflow: hidden;
+}
+/* Tree silhouettes on sides — fiel ao drawBg */
+.jungle-bg::before {
+  content: '';
+  position: absolute;
+  top: 28%; left: 0;
+  width: 20px; bottom: 0;
+  background: #0e1a08;
+  z-index: 0;
+}
+.jungle-bg::after {
+  content: '';
+  position: absolute;
+  top: 28%; right: 0;
+  width: 20px; bottom: 0;
+  background: #0e1a08;
+  z-index: 0;
 }
 
 /* vine deco */
@@ -1166,7 +1185,7 @@ class GameScene extends Phaser.Scene {
   // ─── Callback: toca um cipó ──────────────────────────────────────────
   onTouchVine(player, vine) {
     // Entra no cipó SOMENTE se dentro de 8px do eixo vertical
-    if (Math.abs(player.x - vine.x) > 8) return;
+    if (Math.abs(player.x - vine.x) > 12) return;
 
     // Cipó seco: inicia contagem regressiva de 2s
     if (vine.isDry && !vine.breaking) {
@@ -1571,7 +1590,7 @@ class GameScene extends Phaser.Scene {
     // Cria cipó real no grupo vines — comporta-se igual a qualquer cipó
     const vine = this.vines.create(anchorX, vineY, 'vine');
     vine.setDisplaySize(38, VINE_LEN).setDepth(2);
-    vine.body.setSize(16, VINE_LEN, true);
+    vine.body.setSize(24, VINE_LEN, true);
     vine.refreshBody();
     vine.isDry      = false;
     vine.breaking   = false;
@@ -1710,7 +1729,7 @@ class GameScene extends Phaser.Scene {
       const vine  = this.vines.create(vineX, vineY, vKey);
       vine.setDisplaySize(38, h).setDepth(2);
       // Hitbox: 16px largura (8px cada lado), altura total — só overlap
-      vine.body.setSize(16, h, true);
+      vine.body.setSize(24, h, true);
       vine.refreshBody();
       vine.isDry      = isDry;
       vine.breaking   = false;
@@ -2024,7 +2043,7 @@ class BonusScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.bPowerups, this.choosePowerup, null, this);
     // Cipó: entra apenas se dentro de 8px do eixo
     this.physics.add.overlap(this.player, this.bVines, (player, vine) => {
-      if (!this.isClimbing && Math.abs(player.x - vine.x) <= 8) {
+      if (!this.isClimbing && Math.abs(player.x - vine.x) <= 12) {
         this.isClimbing  = true;
         this.currentVine = vine;
       }
@@ -2221,7 +2240,7 @@ class BonusScene extends Phaser.Scene {
       // Tile top
       const vTop = this.bVines.create(xPos, startVY + TILE_H / 2, 'vine_tile_top');
       vTop.setDisplaySize(38, TILE_H);
-      vTop.body.setSize(16, TILE_H, true); vTop.refreshBody();
+      vTop.body.setSize(24, TILE_H, true); vTop.refreshBody();
       vTop.isDry = false; vTop.breaking = false;
 
       // Tiles mid
@@ -2229,14 +2248,14 @@ class BonusScene extends Phaser.Scene {
         const vy  = startVY + TILE_H + i * TILE_H + TILE_H / 2;
         const vm  = this.bVines.create(xPos, vy, 'vine_tile_mid');
         vm.setDisplaySize(38, TILE_H);
-        vm.body.setSize(16, TILE_H, true); vm.refreshBody();
+        vm.body.setSize(24, TILE_H, true); vm.refreshBody();
         vm.isDry = false; vm.breaking = false;
       }
 
       // Tile bot
       const vBot = this.bVines.create(xPos, startVY + realH - TILE_H / 2, 'vine_tile_bot');
       vBot.setDisplaySize(38, TILE_H);
-      vBot.body.setSize(16, TILE_H, true); vBot.refreshBody();
+      vBot.body.setSize(24, TILE_H, true); vBot.refreshBody();
       vBot.isDry = false; vBot.breaking = false;
     };
 
@@ -2323,7 +2342,7 @@ class BonusScene extends Phaser.Scene {
       } else {
         const pb  = this.player.getBounds();
         const vb  = this.currentVine.getBounds();
-        const outH = Math.abs(this.player.x - this.currentVine.x) > 8;
+        const outH = Math.abs(this.player.x - this.currentVine.x) > 12;
         const outV = pb.top > vb.bottom || pb.bottom < vb.top;
         if (outH || outV) {
           this.isClimbing = false; this.player.setGravityY(0);
@@ -2595,16 +2614,25 @@ function drawWoodBtn(ct,x,y,w,h,label,green=false){
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  CONFIGURAÇÃO PHASER
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Cena vazia — apenas aguarda o clique em Jogar
+class IdleScene extends Phaser.Scene {
+  constructor(){ super({key:'IdleScene'}); }
+  create(){
+    // Fundo escuro simples — o overlay HTML cobre tudo
+    this.add.rectangle(GAME_W/2, GAME_H/2, GAME_W, GAME_H, 0x0a1008);
+  }
+}
+
 window._phaserGame = new Phaser.Game({
   type:            Phaser.AUTO,
   width:           GAME_W,
   height:          GAME_H,
-  backgroundColor: '#050810',
+  backgroundColor: '#0a1008',
   physics: {
     default: 'arcade',
     arcade:  { gravity: { y: 850 }, debug: false }
   },
-  scene: [GameScene, BonusScene]
+  scene: [IdleScene, GameScene, BonusScene]
 });
 
 
@@ -2641,18 +2669,19 @@ function drawVine(cv,flip){
 }
 
 function drawLogo(cv){
-  const ct=cv.getContext('2d'),W=cv.width;
-  ct.clearRect(0,0,W,cv.height);
+  const ct=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ct.clearRect(0,0,W,H);
   ct.save();
   ct.shadowColor='#1a0a00';ct.shadowOffsetX=3;ct.shadowOffsetY=3;ct.shadowBlur=0;
   ct.font="bold 18px 'Press Start 2P',monospace";
-  ct.fillStyle='#ffd600';ct.textAlign='center';ct.fillText('MONKEY',W/2,28);
+  ct.fillStyle='#ffd600';ct.textAlign='center';ct.fillText('MONKEY',W/2,30);
   ct.font="bold 14px 'Press Start 2P',monospace";
   ct.fillStyle='#7fff00';ct.shadowOffsetX=2;ct.shadowOffsetY=2;
-  ct.fillText('CLIMBER',W/2,52);
+  ct.fillText('CLIMBER',W/2,56);
   ct.restore();
-  [[-90,-20],[90,-20],[-90,8],[90,8]].forEach(([ox,oy])=>{
-    const sx=W/2+ox,sy=40+oy;uiR(ct,sx,sy,4,4,'#ffd600');uiR(ct,sx+1,sy+1,2,2,'#fff0a0');
+  // star corners — posições exatas do arquivo
+  [[8,4],[W-12,4],[8,H-10],[W-12,H-10]].forEach(([sx,sy])=>{
+    uiR(ct,sx,sy,4,4,'#ffd600');uiR(ct,sx+1,sy+1,2,2,'#fff0a0');
   });
 }
 
@@ -2757,7 +2786,7 @@ window.selectLang=function(el){
 };
 
 // ── Macaco interativo no menu ─────────────────────────────────────
-const MK={x:160,y:148,vx:0,vy:0,onGround:true,frame:0,timer:0,pose:'idle',facing:'right',FLOOR:148,SPEED:2.5,JUMP:-5,GRAV:0.4};
+const MK={x:180,y:158,vx:0,vy:0,onGround:true,frame:0,timer:0,pose:'idle',facing:'right',FLOOR:158,SPEED:2.5,JUMP:-5,GRAV:0.4};
 const MKK={};
 document.addEventListener('keydown',e=>{
   MKK[e.key]=true;
@@ -2819,9 +2848,10 @@ function renderMKStage(dt){
   if(!mkcv||!document.getElementById('ui-menu').classList.contains('on'))return;
   const ct=mkcv.getContext('2d'),W=mkcv.width,H=mkcv.height;
   ct.clearRect(0,0,W,H);
-  ct.fillStyle='rgba(10,26,8,.3)';ct.fillRect(0,0,W,H);
-  // trees
-  ct.fillStyle='#0a1806';ct.fillRect(0,0,16,H);ct.fillRect(W-16,0,16,H);
+  // background da stage (semi-transparente sobre a jungle-bg)
+  ct.fillStyle='rgba(0,0,0,0.15)';ct.fillRect(0,0,W,H);
+  // troncos laterais (igual ao renderMonkeyStage do arquivo)
+  ct.fillStyle='#0a1806';ct.fillRect(0,0,20,H);ct.fillRect(W-20,0,20,H);
 
   // physics
   const goR=MKK['ArrowRight']||MKK['d']||MKK['D'];
@@ -2829,7 +2859,7 @@ function renderMKStage(dt){
   if(goR){MK.vx=MK.SPEED;MK.facing='right';}
   else if(goL){MK.vx=-MK.SPEED;MK.facing='left';}
   else MK.vx*=0.7;
-  MK.x=Math.max(20,Math.min(W-20,MK.x+MK.vx));
+  MK.x=Math.max(36,Math.min(W-36,MK.x+MK.vx));
   if(!MK.onGround){MK.vy=Math.min(MK.vy+MK.GRAV,8);}
   MK.y=Math.min(MK.FLOOR,MK.y+MK.vy);
   if(MK.y>=MK.FLOOR){MK.y=MK.FLOOR;MK.vy=0;MK.onGround=true;}
@@ -2848,8 +2878,12 @@ function renderMKStage(dt){
   if(MK.facing==='left'&&MK.pose!=='idle'){tc.save();tc.translate(32,0);tc.scale(-1,1);}
   drawMKFrame(tc,MK.pose,MK.facing);
   if(MK.facing==='left'&&MK.pose!=='idle')tc.restore();
+  ct.save();
   ct.imageSmoothingEnabled=false;
-  ct.drawImage(tmp,MK.x-32,MK.y-32,64,64);
+  const flipX = MK.facing==='left'&&MK.pose!=='idle';
+  if(flipX){ ct.translate(MK.x,0); ct.scale(-1,1); ct.drawImage(tmp,0-32,MK.y-32,64,64); }
+  else { ct.drawImage(tmp,MK.x-32,MK.y-32,64,64); }
+  ct.restore();
 }
 
 // ── Main loop para o macaco do menu ──────────────────────────────
@@ -2947,7 +2981,7 @@ window.addEventListener('load',()=>{
     <!-- ── MENU PRINCIPAL ── -->
     <div class="ui-screen on" id="ui-menu">
       <div class="jungle-bg">
-        <canvas id="ui-bg-menu" width="320" height="568" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+        <canvas id="ui-bg-menu" width="360" height="640" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
         <!-- Logo -->
         <div style="position:absolute;top:18px;left:0;right:0;text-align:center;z-index:2;">
           <canvas id="ui-logo" width="260" height="76" style="width:260px;height:76px;image-rendering:pixelated;display:inline-block;"></canvas>
@@ -2955,13 +2989,13 @@ window.addEventListener('load',()=>{
         <!-- Macaco interativo -->
         <div style="position:absolute;top:108px;left:0;right:0;z-index:2;">
           <div class="monkey-stage" id="monkeyStage">
-            <canvas id="monkeyCanvas" width="320" height="180" style="position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;"></canvas>
+            <canvas id="monkeyCanvas" width="360" height="200" style="position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;"></canvas>
             <div class="stage-floor"></div>
             <div class="key-hint">← ↑ → para mover</div>
           </div>
         </div>
-        <!-- Botões -->
-        <div style="position:absolute;top:305px;left:20px;right:20px;display:flex;flex-direction:column;gap:7px;z-index:2;">
+        <!-- Botões logo após a stage do macaco -->
+        <div style="position:absolute;top:318px;left:20px;right:20px;display:flex;flex-direction:column;gap:7px;z-index:2;">
           <button class="btn-wood green" id="btn-play" style="font-size:9px;">▶ JOGAR</button>
           <button class="btn-wood" onclick="uiShow('config')">⚙ CONFIGURAÇÕES</button>
           <button class="btn-wood" onclick="uiShow('ach')">★ CONQUISTAS</button>
@@ -2971,16 +3005,16 @@ window.addEventListener('load',()=>{
             <span class="ps2p" style="font-size:6px;color:#3a6a18;">v1.0.0</span>
           </div>
         </div>
-        <!-- Cipós decorativos -->
-        <canvas class="vine-deco left"  id="ui-vine-l" width="30" height="568" style="image-rendering:pixelated;z-index:1;"></canvas>
-        <canvas class="vine-deco right" id="ui-vine-r" width="30" height="568" style="image-rendering:pixelated;z-index:1;"></canvas>
+        <!-- Cipós decorativos (z-index:3 para ficar sobre o bg) -->
+        <canvas class="vine-deco left"  id="ui-vine-l" width="30" height="640" style="image-rendering:pixelated;z-index:3;pointer-events:none;"></canvas>
+        <canvas class="vine-deco right" id="ui-vine-r" width="30" height="640" style="image-rendering:pixelated;z-index:3;pointer-events:none;"></canvas>
       </div>
     </div>
 
     <!-- ── CONFIGURAÇÕES ── -->
     <div class="ui-screen" id="ui-config">
       <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
-        <canvas id="ui-bg-config" width="320" height="568" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+        <canvas id="ui-bg-config" width="360" height="640" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
         <div class="overlay-dark"></div>
         <div style="position:relative;z-index:2;width:252px;">
           <div class="wood-panel" style="padding:18px 16px;">
@@ -3018,7 +3052,7 @@ window.addEventListener('load',()=>{
     <!-- ── CONQUISTAS ── -->
     <div class="ui-screen" id="ui-ach">
       <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
-        <canvas id="ui-bg-ach" width="320" height="568" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+        <canvas id="ui-bg-ach" width="360" height="640" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
         <div class="overlay-dark"></div>
         <div style="position:relative;z-index:2;width:266px;">
           <div class="wood-panel" style="padding:16px 14px;max-height:510px;overflow:hidden;display:flex;flex-direction:column;">
@@ -3044,7 +3078,7 @@ window.addEventListener('load',()=>{
     <!-- ── ESTATÍSTICAS ── -->
     <div class="ui-screen" id="ui-stats">
       <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
-        <canvas id="ui-bg-stats" width="320" height="568" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+        <canvas id="ui-bg-stats" width="360" height="640" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
         <div class="overlay-dark"></div>
         <div style="position:relative;z-index:2;width:268px;max-height:510px;">
           <div class="wood-panel" style="padding:14px;">
@@ -3079,7 +3113,7 @@ window.addEventListener('load',()=>{
     <!-- ── CRÉDITOS ── -->
     <div class="ui-screen" id="ui-credits">
       <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
-        <canvas id="ui-bg-cred" width="320" height="568" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+        <canvas id="ui-bg-cred" width="360" height="640" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
         <div class="overlay-dark"></div>
         <div style="position:relative;z-index:2;width:252px;">
           <div class="wood-panel" style="padding:18px 16px;">
@@ -3103,7 +3137,7 @@ window.addEventListener('load',()=>{
     <!-- ── PAUSE ── -->
     <div class="ui-screen" id="ui-pause">
       <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
-        <canvas id="ui-bg-pause" width="320" height="568" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+        <canvas id="ui-bg-pause" width="360" height="640" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
         <!-- HUD bar topo -->
         <div style="position:absolute;top:0;left:0;right:0;background:rgba(26,10,0,.85);border-bottom:2px solid #1a0a00;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;z-index:10;">
           <span class="ps2p" style="font-size:7px;color:#ffd600;" id="pause-score">0</span>
@@ -3135,9 +3169,9 @@ window.addEventListener('load',()=>{
     <!-- ── GAME OVER ── -->
     <div class="ui-screen" id="ui-gameover">
       <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
-        <canvas id="ui-bg-go" width="320" height="568" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
-        <canvas class="vine-deco left"  id="ui-vine-go-l" width="30" height="568" style="image-rendering:pixelated;z-index:1;"></canvas>
-        <canvas class="vine-deco right" id="ui-vine-go-r" width="30" height="568" style="image-rendering:pixelated;z-index:1;"></canvas>
+        <canvas id="ui-bg-go" width="360" height="640" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+        <canvas class="vine-deco left"  id="ui-vine-go-l" width="30" height="640" style="image-rendering:pixelated;z-index:1;"></canvas>
+        <canvas class="vine-deco right" id="ui-vine-go-r" width="30" height="640" style="image-rendering:pixelated;z-index:1;"></canvas>
         <div style="position:absolute;inset:0;background:rgba(0,0,0,.62);"></div>
         <div style="position:relative;z-index:2;width:248px;">
           <div class="wood-panel" style="padding:16px 14px;">
