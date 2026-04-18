@@ -691,6 +691,8 @@ function drawMonkeyUI(ct, pose, hx, hy, bx, by) {
 // Gerencia overlays HTML e lógica de UI (conquistas, config, stats)
 // ============================================================
 const UI = {
+  _configOrigin: 'menu',   // onde voltar ao fechar Config
+
   // ── Mostrar/esconder overlays ──────────────────────────────────────
   show(id) {
     document.querySelectorAll('.phaser-overlay').forEach(el => el.classList.remove('active'));
@@ -933,33 +935,52 @@ class MenuScene extends Phaser.Scene {
 
   create() {
     UI.show('menu');
-    // Navegação pelos botões
-    document.getElementById('menuBtnPlay').onclick    = () => { UI.hideAll(); this.scene.start('GameScene'); };
-    document.getElementById('menuBtnConfig').onclick  = () => { UI.show('config'); };
-    document.getElementById('menuBtnAch').onclick     = () => { UI.buildAch(); UI.show('achievements'); };
-    document.getElementById('menuBtnStats').onclick   = () => { UI.refreshStats(); UI.show('stats'); };
-    document.getElementById('menuBtnCredits').onclick = () => { UI.show('credits'); };
 
-    // Config
-    document.getElementById('configBtnBack').onclick  = () => { UI.show('menu'); };
+    // ── Menu principal ─────────────────────────────────────────────────
+    document.getElementById('menuBtnPlay').onclick = () => {
+      UI.hideAll();
+      this.scene.start('GameScene');
+    };
+    document.getElementById('menuBtnConfig').onclick = () => {
+      UI._configOrigin = 'menu';     // rastreia de onde veio
+      UI.show('config');
+    };
+    document.getElementById('menuBtnAch').onclick = () => {
+      UI.buildAch();
+      UI.show('achievements');
+    };
+    document.getElementById('menuBtnStats').onclick = () => {
+      UI.refreshStats();
+      UI.show('stats');
+    };
+    document.getElementById('menuBtnCredits').onclick = () => {
+      UI.show('credits');
+    };
+
+    // ── Config — voltar depende da origem (menu ou pause) ─────────────
+    document.getElementById('configBtnBack').onclick = () => {
+      UI.show(UI._configOrigin || 'menu');
+    };
     document.getElementById('configBtnReset').onclick = () => {
       if (confirm('Apagar todo o progresso? Esta ação não pode ser desfeita.')) {
-        GameState.resetAll(); UI.refreshStats();
+        GameState.resetAll();
+        UI.refreshStats();
       }
     };
 
-    // Conquistas
+    // ── Telas secundárias do menu ──────────────────────────────────────
     document.getElementById('achBtnBack').onclick     = () => { UI.show('menu'); };
-
-    // Créditos
     document.getElementById('creditsBtnBack').onclick = () => { UI.show('menu'); };
-
-    // Estatísticas
     document.getElementById('statsBtnBack').onclick   = () => { UI.show('menu'); };
 
-    // Game Over — botões conectados aqui mas ativados pela GameScene
-    document.getElementById('goBtnPlay').onclick = () => { UI.hideAll(); this.scene.start('GameScene'); };
-    document.getElementById('goBtnMenu').onclick = () => { UI.show('menu'); this.scene.start('MenuScene'); };
+    // ── Game Over — reconectado aqui para apontar para MenuScene ──────
+    document.getElementById('goBtnPlay').onclick = () => {
+      UI.hideAll();
+      this.scene.start('GameScene');
+    };
+    document.getElementById('goBtnMenu').onclick = () => {
+      UI.show('menu');
+    };
     document.getElementById('goBtnShare').onclick = () => {
       const text = document.getElementById('goShareText').innerText;
       if (navigator.share) navigator.share({ text });
@@ -1488,10 +1509,24 @@ class GameScene extends Phaser.Scene {
     }).setOrigin(0.5).setScrollFactor(0).setDepth(11).setVisible(false);
 
     // Conecta botões do Pause
-    document.getElementById('pauseBtnResume').onclick  = () => { UI.hideAll(); this.resumeGame(); };
-    document.getElementById('pauseBtnRestart').onclick = () => { UI.hideAll(); this.scene.start('GameScene'); };
-    document.getElementById('pauseBtnMenu').onclick    = () => { UI.hideAll(); this.scene.start('MenuScene'); };
-    document.getElementById('pauseBtnConfig').onclick  = () => { UI.show('config'); };
+    document.getElementById('pauseBtnResume').onclick = () => {
+      UI.hideAll();
+      this.resumeGame();
+    };
+    document.getElementById('pauseBtnRestart').onclick = () => {
+      UI.hideAll();
+      this.scene.resume();   // despausa antes de reiniciar
+      this.scene.start('GameScene');
+    };
+    document.getElementById('pauseBtnMenu').onclick = () => {
+      UI.hideAll();
+      this.scene.resume();   // despausa antes de trocar de cena
+      this.scene.start('MenuScene');
+    };
+    document.getElementById('pauseBtnConfig').onclick = () => {
+      UI._configOrigin = 'pause';    // ao voltar, retorna para o pause
+      UI.show('config');
+    };
   }
 
   // ─── Update ──────────────────────────────────────────────────────────
@@ -1679,14 +1714,30 @@ class GameScene extends Phaser.Scene {
   triggerGameOver() {
     GameState.saveRun(this.maxHeight, this.score, this._sessionFruits, this._sessionPowerups);
     UI.showGameOver(this.maxHeight, this.score);
-    // Conecta botão de jogar de novo para reiniciar esta cena
-    document.getElementById('goBtnPlay').onclick = () => { UI.hideAll(); this.scene.restart(); };
-    document.getElementById('goBtnMenu').onclick = () => { UI.hideAll(); this.scene.start('MenuScene'); };
+
+    // Reconecta botões apontando para esta instância da cena
+    document.getElementById('goBtnPlay').onclick = () => {
+      UI.hideAll();
+      this.scene.resume();   // necessário pois a cena foi pausada
+      this.scene.start('GameScene');
+    };
+    document.getElementById('goBtnMenu').onclick = () => {
+      UI.hideAll();
+      this.scene.resume();
+      this.scene.start('MenuScene');
+    };
+    document.getElementById('goBtnShare').onclick = () => {
+      const text = document.getElementById('goShareText').innerText;
+      if (navigator.share) navigator.share({ text });
+      else navigator.clipboard?.writeText(text);
+    };
+
     this.scene.pause();
   }
 
   // ─── Pause / Resume ───────────────────────────────────────────────────
   pauseGame() {
+    // Não abre pause se já houver overlay ativo (ex: Config aberta pelo Pause)
     if (this.scene.isPaused()) return;
     this.scene.pause();
     UI.show('pause');
@@ -2479,18 +2530,22 @@ const phaserGame = new Phaser.Game({
 // ============================================================
 // src/ui/init.js  — inicializa os overlays após o Phaser estar pronto
 // ============================================================
-// Aguarda o Phaser registrar o canvas antes de inicializar a UI
 phaserGame.events.on('ready', () => {
-  // Posiciona os overlays sobre o canvas Phaser
-  const canvas = phaserGame.canvas;
-  const container = canvas.parentElement;
-  container.style.position = 'relative';
+  // O Phaser com dom.createContainer cria: body > div(parent) > canvas + div(domContainer)
+  // Os overlays devem ficar dentro do mesmo div pai que o canvas,
+  // posicionados absolutamente sobre ele.
+  const canvas    = phaserGame.canvas;
+  const parent    = canvas.parentElement;   // div criado pelo Phaser
+  parent.style.position = 'relative';
 
   document.querySelectorAll('.phaser-overlay').forEach(el => {
-    container.appendChild(el);
+    parent.appendChild(el);
     el.style.position = 'absolute';
-    el.style.top = '0';
-    el.style.left = '0';
+    el.style.top      = '0';
+    el.style.left     = '0';
+    el.style.width    = GAME_W + 'px';
+    el.style.height   = GAME_H + 'px';
+    el.style.zIndex   = '100';
   });
 
   UI.init();
