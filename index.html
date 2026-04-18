@@ -19,11 +19,17 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       background: #050810;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      width: 100%;
       height: 100vh;
       overflow: hidden;
+    }
+    #game-container {
+      position: relative;
+      width: 360px;
+      height: 640px;
+      margin: 0 auto;
+      top: 50%;
+      transform: translateY(-50%);
     }
     canvas { display: block; image-rendering: pixelated; }
   </style>
@@ -171,6 +177,7 @@
   </style>
 </head>
 <body>
+<div id="game-container"></div>
 
 <!-- ============================================================
   src/ui/screens.html  — overlays HTML das cenas Phaser
@@ -332,6 +339,16 @@
         <div class="wood-sep" style="margin-bottom:14px;"></div>
         <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#c8a878;margin-bottom:8px;">DADOS</div>
         <button class="btn-wood small danger" style="margin-bottom:14px;" id="configBtnReset">&#128465; APAGAR PROGRESSO</button>
+
+        <!-- Modal de confirmação de reset (oculto por padrão) -->
+        <div id="resetConfirm" style="display:none;background:rgba(0,0,0,0.7);border:2px solid #e04040;padding:10px 8px;margin-bottom:10px;text-align:center;">
+          <div style="font-family:'Press Start 2P',monospace;font-size:6px;color:#ffb0b0;line-height:1.9;margin-bottom:8px;">Apagar TODO o progresso?<br>Esta ação não pode<br>ser desfeita.</div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-wood small danger" id="configBtnResetConfirm" style="flex:1;">&#10003; APAGAR</button>
+            <button class="btn-wood small" id="configBtnResetCancel" style="flex:1;">&#10005; CANCELAR</button>
+          </div>
+        </div>
+
         <button class="btn-wood small" id="configBtnBack">&#8592; VOLTAR</button>
       </div>
     </div>
@@ -423,9 +440,17 @@
             <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;">&#8679; MÁX. ALCANÇADA</span>
             <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#ffd600;" id="statMaxHeight">0 m</span>
           </div>
-          <div style="display:flex;justify-content:space-between;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
             <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;">&#8645; TOTAL ESCALADO</span>
             <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#a8d54f;" id="statTotalHeight">0 m</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+            <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;">&#127942; RECORDE PTS</span>
+            <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#ffd600;" id="statBestScore">0 pts</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;">
+            <span style="font-family:'Press Start 2P',monospace;font-size:6px;color:#9a7050;">&#127918; PARTIDAS</span>
+            <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#a8d54f;" id="statTotalPartidas">0</span>
           </div>
         </div>
         <div class="wood-sep" style="margin-bottom:10px;"></div>
@@ -491,9 +516,10 @@ const GameState = {
 
   // ── Estatísticas cumulativas ──
   stats: JSON.parse(localStorage.getItem('stats') || JSON.stringify({
-    totalHeight: 0,
-    fruits: { banana:0, manga:0, abacaxi:0, pitanga:0, jabuticaba:0 },
-    powerups: { double:0, djump:0, whip:0, slow:0 },
+    totalHeight:   0,
+    totalPartidas: 0,
+    fruits:  { banana:0, manga:0, abacaxi:0, pitanga:0, jabuticaba:0 },
+    powerups:{ double:0, djump:0, whip:0, slow:0 },
   })),
 
   // ── Configurações ──
@@ -520,9 +546,10 @@ const GameState = {
       this.bestScore = score;
       localStorage.setItem('bestScore', score);
     }
-    this.stats.totalHeight += maxHeight;
-    for (const k in fruitsDetail)  this.stats.fruits[k]   = (this.stats.fruits[k]   || 0) + fruitsDetail[k];
-    for (const k in powerupsDetail) this.stats.powerups[k] = (this.stats.powerups[k] || 0) + powerupsDetail[k];
+    this.stats.totalHeight    = (this.stats.totalHeight   || 0) + maxHeight;
+    this.stats.totalPartidas  = (this.stats.totalPartidas || 0) + 1;
+    for (const k in fruitsDetail)   this.stats.fruits[k]    = (this.stats.fruits[k]    || 0) + fruitsDetail[k];
+    for (const k in powerupsDetail) this.stats.powerups[k]  = (this.stats.powerups[k]  || 0) + powerupsDetail[k];
     localStorage.setItem('stats', JSON.stringify(this.stats));
   },
 
@@ -532,9 +559,22 @@ const GameState = {
   },
 
   resetAll() {
+    // Remove apenas progresso — mantém configurações (dificuldade e idioma)
+    const diff = this.difficulty;
+    const lang = this.language;
     localStorage.clear();
-    this.bestHeight = 0; this.bestScore = 0;
-    this.stats = { totalHeight:0, fruits:{banana:0,manga:0,abacaxi:0,pitanga:0,jabuticaba:0}, powerups:{double:0,djump:0,whip:0,slow:0} };
+    this.bestHeight = 0;
+    this.bestScore  = 0;
+    this.stats = {
+      totalHeight:   0,
+      totalPartidas: 0,
+      fruits:  { banana:0, manga:0, abacaxi:0, pitanga:0, jabuticaba:0 },
+      powerups:{ double:0, djump:0, whip:0, slow:0 },
+    };
+    // Restaura configurações
+    this.difficulty = diff;
+    this.language   = lang;
+    this.saveSettings();
   },
 };
 
@@ -698,6 +738,11 @@ const UI = {
     document.querySelectorAll('.phaser-overlay').forEach(el => el.classList.remove('active'));
     const el = document.getElementById('overlay-' + id);
     if (el) el.classList.add('active');
+    // Garante que o modal de confirmação de reset nunca aparece pré-aberto
+    if (id === 'config') {
+      const rc = document.getElementById('resetConfirm');
+      if (rc) rc.style.display = 'none';
+    }
   },
   hide(id) {
     const el = document.getElementById('overlay-' + id);
@@ -741,22 +786,35 @@ const UI = {
 
   // ── Estatísticas: preenche dados do GameState ──────────────────────
   refreshStats() {
-    const s = GameState.stats;
-    document.getElementById('statMaxHeight').textContent   = GameState.bestHeight + ' m';
-    document.getElementById('statTotalHeight').textContent = s.totalHeight + ' m';
-    const fr = s.fruits;
-    const total = Object.values(fr).reduce((a,b)=>a+b,0);
-    document.getElementById('statFruitsTotal').textContent  = total;
-    document.getElementById('statCntBanana').textContent    = fr.banana    || 0;
-    document.getElementById('statCntManga').textContent     = fr.manga     || 0;
-    document.getElementById('statCntAbacaxi').textContent   = fr.abacaxi   || 0;
-    document.getElementById('statCntPitanga').textContent   = fr.pitanga   || 0;
-    document.getElementById('statCntJabu').textContent      = fr.jabuticaba|| 0;
-    const pu = s.powerups;
-    document.getElementById('statCntPuDouble').textContent  = pu.double || 0;
-    document.getElementById('statCntPuDjump').textContent   = pu.djump  || 0;
-    document.getElementById('statCntPuWhip').textContent    = pu.whip   || 0;
-    document.getElementById('statCntPuSlow').textContent    = pu.slow   || 0;
+    const s  = GameState.stats;
+    const gs = GameState;
+
+    // Altura
+    document.getElementById('statMaxHeight').textContent   = gs.bestHeight + ' m';
+    document.getElementById('statTotalHeight').textContent = (s.totalHeight || 0) + ' m';
+
+    // Frutas
+    const fr = s.fruits || {};
+    const total = Object.values(fr).reduce((a,b) => a + b, 0);
+    document.getElementById('statFruitsTotal').textContent = total;
+    document.getElementById('statCntBanana').textContent   = fr.banana     || 0;
+    document.getElementById('statCntManga').textContent    = fr.manga      || 0;
+    document.getElementById('statCntAbacaxi').textContent  = fr.abacaxi    || 0;
+    document.getElementById('statCntPitanga').textContent  = fr.pitanga    || 0;
+    document.getElementById('statCntJabu').textContent     = fr.jabuticaba || 0;
+
+    // Power-ups
+    const pu = s.powerups || {};
+    document.getElementById('statCntPuDouble').textContent = pu.double || 0;
+    document.getElementById('statCntPuDjump').textContent  = pu.djump  || 0;
+    document.getElementById('statCntPuWhip').textContent   = pu.whip   || 0;
+    document.getElementById('statCntPuSlow').textContent   = pu.slow   || 0;
+
+    // Melhor pontuação e total de partidas — atualiza se os elementos existirem
+    const elBestScore = document.getElementById('statBestScore');
+    if (elBestScore) elBestScore.textContent = gs.bestScore + ' pts';
+    const elPartidas  = document.getElementById('statTotalPartidas');
+    if (elPartidas)  elPartidas.textContent  = s.totalPartidas || 0;
   },
 
   // ── Conquistas ─────────────────────────────────────────────────────
@@ -836,11 +894,18 @@ const UI = {
     // Conquistas
     this.buildAch();
 
-    // Configura diff inicial
-    const diffEl = document.getElementById('diff' + GameState.difficulty.charAt(0).toUpperCase() + GameState.difficulty.slice(1).toLowerCase());
+    // Configura dificuldade inicial (lida do GameState / localStorage)
+    const DIFF_ID_MAP = { 'CASUAL':'diffCasual', 'CLÁSSICO':'diffClassico', 'HARDCORE':'diffHardcore' };
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('on'));
+    const diffEl = document.getElementById(DIFF_ID_MAP[GameState.difficulty]);
     if (diffEl) diffEl.classList.add('on');
     const dd = document.getElementById('diffDesc');
     if (dd) dd.textContent = this.DIFF_DESC[GameState.difficulty] || '';
+
+    // Configura idioma inicial (lida do GameState / localStorage)
+    document.querySelectorAll('.lang-btn').forEach(b => {
+      b.classList.toggle('on', b.textContent.trim() === GameState.language);
+    });
 
     // Piscar vaga-lumes
     setInterval(() => {
@@ -962,10 +1027,22 @@ class MenuScene extends Phaser.Scene {
       UI.show(UI._configOrigin || 'menu');
     };
     document.getElementById('configBtnReset').onclick = () => {
-      if (confirm('Apagar todo o progresso? Esta ação não pode ser desfeita.')) {
-        GameState.resetAll();
-        UI.refreshStats();
-      }
+      document.getElementById('resetConfirm').style.display = 'block';
+    };
+    document.getElementById('configBtnResetConfirm').onclick = () => {
+      document.getElementById('resetConfirm').style.display = 'none';
+      GameState.resetAll();
+      UI.refreshStats();
+      // Reseta UI de dificuldade e idioma para o estado salvo
+      const DIFF_ID_MAP = { 'CASUAL':'diffCasual', 'CLÁSSICO':'diffClassico', 'HARDCORE':'diffHardcore' };
+      const diffEl = document.getElementById(DIFF_ID_MAP[GameState.difficulty]);
+      if (diffEl) UI.selectDiff(GameState.difficulty, diffEl);
+      document.querySelectorAll('.lang-btn').forEach(b => {
+        b.classList.toggle('on', b.textContent.trim() === GameState.language);
+      });
+    };
+    document.getElementById('configBtnResetCancel').onclick = () => {
+      document.getElementById('resetConfirm').style.display = 'none';
     };
 
     // ── Telas secundárias do menu ──────────────────────────────────────
@@ -1695,6 +1772,7 @@ class GameScene extends Phaser.Scene {
     this.altText.setText('Altura: ' + altMDisplay + 'm');
     const mult = this.fruitMultiplier > 1 ? ' ×2' : '';
     this.fruitText.setText('Pts: ' + this.score + mult);
+    this.bestText.setText('Recorde: ' + GameState.bestHeight + 'm');
 
     if (this.activePowerup) {
       const now = this.time.now, elapsed = now - this.activePowerup.startTime;
@@ -1712,13 +1790,21 @@ class GameScene extends Phaser.Scene {
 
   // ─── Game Over ────────────────────────────────────────────────────────
   triggerGameOver() {
+    // 1. Salva run — atualiza GameState.bestHeight / bestScore
     GameState.saveRun(this.maxHeight, this.score, this._sessionFruits, this._sessionPowerups);
+
+    // 2. Atualiza o texto de recorde no HUD imediatamente (reflete novo recorde se batido)
+    if (this.bestText) {
+      this.bestText.setText('Recorde: ' + GameState.bestHeight + 'm');
+    }
+
+    // 3. Exibe overlay com dados reais
     UI.showGameOver(this.maxHeight, this.score);
 
-    // Reconecta botões apontando para esta instância da cena
+    // 4. Reconecta botões apontando para esta instância da cena
     document.getElementById('goBtnPlay').onclick = () => {
       UI.hideAll();
-      this.scene.resume();   // necessário pois a cena foi pausada
+      this.scene.resume();
       this.scene.start('GameScene');
     };
     document.getElementById('goBtnMenu').onclick = () => {
@@ -1737,8 +1823,10 @@ class GameScene extends Phaser.Scene {
 
   // ─── Pause / Resume ───────────────────────────────────────────────────
   pauseGame() {
-    // Não abre pause se já houver overlay ativo (ex: Config aberta pelo Pause)
     if (this.scene.isPaused()) return;
+    // Esconde dica de gesto para não vazar sobre o overlay de Pause
+    if (this.gestureHint) this.gestureHint.setVisible(false);
+    if (this.gestureArrow) this.gestureArrow.setAlpha(0);
     this.scene.pause();
     UI.show('pause');
   }
@@ -2417,7 +2505,13 @@ class BonusScene extends Phaser.Scene {
     this.cameras.main.scrollY=Phaser.Math.Linear(this.cameras.main.scrollY,this.highestCamY,0.12);
 
     if(this.player.y>this.cameras.main.scrollY+GAME_H+60){
-      this.scene.stop(); this.parentScene.scene.restart(); return;
+      // Cai abaixo da tela no bônus: salva progresso e mostra Game Over
+      this.scene.stop();
+      const gs = this.parentScene;
+      gs.physics.resume();
+      gs.scene.resume();
+      gs.triggerGameOver();
+      return;
     }
     this.checkExit();
     if(this.bonusPhase==='playing'&&this.player.y<this.penultY+60&&this.bPowerups.getLength()>0)
@@ -2519,11 +2613,12 @@ const phaserGame = new Phaser.Game({
   width:           GAME_W,
   height:          GAME_H,
   backgroundColor: '#050810',
+  parent:          'game-container',
   physics: {
     default: 'arcade',
     arcade:  { gravity: { y: 850 }, debug: false }
   },
-  dom: { createContainer: true },   // habilita overlays HTML via Phaser
+  dom: { createContainer: true },
   scene: [MenuScene, GameScene, BonusScene]
 });
 
@@ -2531,15 +2626,12 @@ const phaserGame = new Phaser.Game({
 // src/ui/init.js  — inicializa os overlays após o Phaser estar pronto
 // ============================================================
 phaserGame.events.on('ready', () => {
-  // O Phaser com dom.createContainer cria: body > div(parent) > canvas + div(domContainer)
-  // Os overlays devem ficar dentro do mesmo div pai que o canvas,
-  // posicionados absolutamente sobre ele.
-  const canvas    = phaserGame.canvas;
-  const parent    = canvas.parentElement;   // div criado pelo Phaser
-  parent.style.position = 'relative';
+  // O CSS já centraliza #game-container.
+  // Só precisamos mover os overlays para dentro dele (sobre o canvas).
+  const container = document.getElementById('game-container');
 
   document.querySelectorAll('.phaser-overlay').forEach(el => {
-    parent.appendChild(el);
+    container.appendChild(el);
     el.style.position = 'absolute';
     el.style.top      = '0';
     el.style.left     = '0';
