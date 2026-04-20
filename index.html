@@ -520,7 +520,28 @@ const GameState = {
     totalPartidas: 0,
     fruits:  { banana:0, manga:0, abacaxi:0, pitanga:0, jabuticaba:0 },
     powerups:{ double:0, djump:0, whip:0, slow:0 },
+    vineUses: 0,
   })),
+
+  // ── Conquistas ──
+  // Definição completa com thresholds mensuráveis
+  ACH_DEFS: [
+    { id:'banana100',   icon:'🍌', name:'Banana Split',   desc:'Colete 100 bananas',        cat:'frutas', stars:1, check: s => (s.fruits.banana||0),     goal:100  },
+    { id:'manga50',     icon:'🥭', name:'Rei da Manga',   desc:'Colete 50 mangas',          cat:'frutas', stars:1, check: s => (s.fruits.manga||0),       goal:50   },
+    { id:'abacaxi30',   icon:'🍍', name:'Tropical',       desc:'Colete 30 abacaxis',        cat:'frutas', stars:1, check: s => (s.fruits.abacaxi||0),     goal:30   },
+    { id:'pitanga200',  icon:'🍒', name:'Pitangueiro',    desc:'Colete 200 pitangas',       cat:'frutas', stars:2, check: s => (s.fruits.pitanga||0),     goal:200  },
+    { id:'jabu10',      icon:'🫐', name:'Jabuticabeiro',  desc:'Colete 10 jabuticabas',     cat:'frutas', stars:3, check: s => (s.fruits.jabuticaba||0),  goal:10   },
+    { id:'height100',   icon:'📏', name:'Alpinista',      desc:'Alcance 100m',              cat:'altura', stars:1, check: (s,gs) => gs.bestHeight,        goal:100  },
+    { id:'height500',   icon:'🏔️', name:'Escalador',     desc:'Alcance 500m',              cat:'altura', stars:2, check: (s,gs) => gs.bestHeight,        goal:500  },
+    { id:'height1000',  icon:'☁️', name:'Nas Nuvens',    desc:'Alcance 1000m',             cat:'altura', stars:3, check: (s,gs) => gs.bestHeight,        goal:1000 },
+    { id:'power10',     icon:'⭐', name:'Power Lover',   desc:'Colete 10 power-ups',       cat:'power',  stars:1, check: s => Object.values(s.powerups).reduce((a,b)=>a+b,0), goal:10 },
+    { id:'vine50',      icon:'🌿', name:'Cipó Expert',   desc:'Use cipós 50 vezes',        cat:'cipos',  stars:2, check: s => (s.vineUses||0),           goal:50   },
+    { id:'session5',    icon:'⚡', name:'Sem Parar',      desc:'50 partidas jogadas',       cat:'sessao', stars:1, check: s => (s.totalPartidas||0),      goal:50   },
+    { id:'hardcore1',   icon:'💀', name:'Hardcore!',     desc:'Complete no Hardcore',      cat:'dific',  stars:3, check: (s,gs) => gs.stats._hardcoreRuns||0, goal:1 },
+  ],
+
+  // Estado persistido das conquistas (unlocked + progresso)
+  achievements: JSON.parse(localStorage.getItem('achievements') || '{}'),
 
   // ── Configurações ──
   difficulty: localStorage.getItem('difficulty') || 'CLÁSSICO',
@@ -533,11 +554,33 @@ const GameState = {
       scrollSpeedBase: d === 'CASUAL' ? 25 : d === 'HARDCORE' ? 45 : 35,
       scrollSpeedMax:  d === 'CASUAL' ? 55 : d === 'HARDCORE' ? 110 : 80,
       vineFreq:        d === 'CASUAL' ? 0.30 : d === 'HARDCORE' ? 0.10 : 0.20,
+      // Multiplicador de gap entre plataformas (Casual = mais fácil de pular)
+      gapMult:         d === 'CASUAL' ? 0.80 : d === 'HARDCORE' ? 1.20 : 1.00,
+      // Offset de largura das plataformas (Casual = maiores, Hardcore = menores)
+      platWBonus:      d === 'CASUAL' ? 32  : d === 'HARDCORE' ? -24 : 0,
     };
   },
 
+  // ── Verifica e desbloqueia conquistas — retorna lista das recém-desbloqueadas ──
+  checkAchievements() {
+    const newlyUnlocked = [];
+    for (const achDef of this.ACH_DEFS) {
+      if (this.achievements[achDef.id]?.unlocked) continue;
+      const current = achDef.check(this.stats, this);
+      const pct     = Math.min(100, Math.round((current / achDef.goal) * 100));
+      if (!this.achievements[achDef.id]) this.achievements[achDef.id] = { unlocked: false, prog: 0 };
+      this.achievements[achDef.id].prog = pct;
+      if (current >= achDef.goal) {
+        this.achievements[achDef.id].unlocked = true;
+        newlyUnlocked.push(achDef);
+      }
+    }
+    localStorage.setItem('achievements', JSON.stringify(this.achievements));
+    return newlyUnlocked;
+  },
+
   // ── Salva ao encerrar partida ──
-  saveRun(maxHeight, score, fruitsDetail, powerupsDetail) {
+  saveRun(maxHeight, score, fruitsDetail, powerupsDetail, extraData = {}) {
     if (maxHeight > this.bestHeight) {
       this.bestHeight = maxHeight;
       localStorage.setItem('bestHeight', maxHeight);
@@ -548,9 +591,12 @@ const GameState = {
     }
     this.stats.totalHeight    = (this.stats.totalHeight   || 0) + maxHeight;
     this.stats.totalPartidas  = (this.stats.totalPartidas || 0) + 1;
-    for (const k in fruitsDetail)   this.stats.fruits[k]    = (this.stats.fruits[k]    || 0) + fruitsDetail[k];
-    for (const k in powerupsDetail) this.stats.powerups[k]  = (this.stats.powerups[k]  || 0) + powerupsDetail[k];
+    for (const k in fruitsDetail)   this.stats.fruits[k]    = (this.stats.fruits[k]    || 0) + (fruitsDetail[k]   || 0);
+    for (const k in powerupsDetail) this.stats.powerups[k]  = (this.stats.powerups[k]  || 0) + (powerupsDetail[k] || 0);
+    if (extraData.vineUses)    this.stats.vineUses    = (this.stats.vineUses    || 0) + extraData.vineUses;
+    if (extraData.isHardcore)  this.stats._hardcoreRuns = (this.stats._hardcoreRuns || 0) + 1;
     localStorage.setItem('stats', JSON.stringify(this.stats));
+    return this.checkAchievements();
   },
 
   saveSettings() {
@@ -558,19 +604,254 @@ const GameState = {
     localStorage.setItem('language',   this.language);
   },
 
+  // ── Dicionário i18n ────────────────────────────────────────────────
+  LANG: {
+    'PT-BR': {
+      // Menu
+      'menu.play':         '▶ JOGAR',
+      'menu.settings':     '⚙ CONFIGURAÇÕES',
+      'menu.achievements': '★ CONQUISTAS',
+      'menu.stats':        '📊 ESTATÍSTICAS',
+      'menu.credits':      'CRÉDITOS',
+      // Game Over
+      'go.title':          'GAME OVER',
+      'go.height':         'ALTURA MÁX.',
+      'go.score':          'PONTOS',
+      'go.recHeight':      '🏆 RECORDE ALTURA',
+      'go.recScore':       '🏆 RECORDE PTS',
+      'go.share':          '🔗 COMPARTILHAR',
+      'go.play':           '↺ JOGAR',
+      'go.menu':           '← MENU',
+      'go.unit.m':         'metros',
+      'go.unit.pts':       'pts',
+      // Pause
+      'pause.title':       'PAUSADO',
+      'pause.resume':      '▶ CONTINUAR',
+      'pause.restart':     '↺ REINICIAR',
+      'pause.settings':    '⚙ CONFIGURAÇÕES',
+      'pause.menu':        '← MENU',
+      // Config
+      'cfg.title':         'CONFIGURAÇÕES',
+      'cfg.difficulty':    'DIFICULDADE',
+      'cfg.lang':          'IDIOMA',
+      'cfg.data':          'DADOS',
+      'cfg.reset':         '🗑 APAGAR PROGRESSO',
+      'cfg.resetConfirm':  'Apagar TODO o progresso?<br>Esta ação não pode<br>ser desfeita.',
+      'cfg.resetYes':      '✓ APAGAR',
+      'cfg.resetNo':       '✗ CANCELAR',
+      'cfg.back':          '← VOLTAR',
+      'diff.casual':       'CASUAL',
+      'diff.classico':     'CLÁSSICO',
+      'diff.hardcore':     'HARDCORE',
+      'diff.desc.casual':  'Velocidade normal · plataformas largas · cipós frequentes',
+      'diff.desc.classico':'Velocidade média · plataformas variadas · cipós normais',
+      'diff.desc.hardcore':'Velocidade alta · plataformas estreitas · cipós secos frequentes',
+      // Achievements
+      'ach.title':         'CONQUISTAS',
+      'ach.back':          '← VOLTAR',
+      'ach.unlocked':      'DESBLOQUEADAS',
+      'ach.toast':         'CONQUISTA:',
+      // Credits
+      'cred.title':        'CRÉDITOS',
+      'cred.back':         '← VOLTAR',
+      // Stats
+      'stats.title':       'ESTATÍSTICAS',
+      'stats.height':      'ALTURA',
+      'stats.maxHeight':   '↑ MÁX. ALCANÇADA',
+      'stats.totalHeight': '↕ TOTAL ESCALADO',
+      'stats.recScore':    '🏆 RECORDE PTS',
+      'stats.sessions':    '🎮 PARTIDAS',
+      'stats.fruits':      'FRUTAS COLETADAS',
+      'stats.total':       'TOTAL',
+      'stats.powerups':    'POWER-UPS COLETADOS',
+      'stats.back':        '← VOLTAR',
+      // HUD
+      'hud.height':        'Altura:',
+      'hud.score':         'Pts:',
+      'hud.record':        'Recorde:',
+      'hud.bonus':         'Bônus:',
+      'hud.m':             'm',
+      // Power-ups
+      'pu.double':         '×2 Frutas',
+      'pu.slow':           'Slow Time',
+      'pu.djump':          'Pulo Duplo',
+      'pu.whip':           'Chicote de Cipó',
+      'pu.double.short':   '×2 FRUTA',
+      'pu.slow.short':     'SLOW',
+      'pu.djump.short':    '2× PULO',
+      'pu.whip.short':     'CHICOTE',
+      'pu.expired':        'Power-up expirou!',
+      // Bonus scene
+      'bonus.title':       '⭐ SEÇÃO BÔNUS ⭐',
+      'bonus.score':       'Bônus:',
+      'bonus.exit':        '⬆ SAÍDA',
+      'bonus.choose':      'Escolha um Power-Up!',
+    },
+    'EN': {
+      'menu.play':         '▶ PLAY',
+      'menu.settings':     '⚙ SETTINGS',
+      'menu.achievements': '★ ACHIEVEMENTS',
+      'menu.stats':        '📊 STATISTICS',
+      'menu.credits':      'CREDITS',
+      'go.title':          'GAME OVER',
+      'go.height':         'MAX HEIGHT',
+      'go.score':          'SCORE',
+      'go.recHeight':      '🏆 HEIGHT RECORD',
+      'go.recScore':       '🏆 SCORE RECORD',
+      'go.share':          '🔗 SHARE',
+      'go.play':           '↺ PLAY',
+      'go.menu':           '← MENU',
+      'go.unit.m':         'meters',
+      'go.unit.pts':       'pts',
+      'pause.title':       'PAUSED',
+      'pause.resume':      '▶ CONTINUE',
+      'pause.restart':     '↺ RESTART',
+      'pause.settings':    '⚙ SETTINGS',
+      'pause.menu':        '← MENU',
+      'cfg.title':         'SETTINGS',
+      'cfg.difficulty':    'DIFFICULTY',
+      'cfg.lang':          'LANGUAGE',
+      'cfg.data':          'DATA',
+      'cfg.reset':         '🗑 ERASE PROGRESS',
+      'cfg.resetConfirm':  'Erase ALL progress?<br>This cannot be undone.',
+      'cfg.resetYes':      '✓ ERASE',
+      'cfg.resetNo':       '✗ CANCEL',
+      'cfg.back':          '← BACK',
+      'diff.casual':       'CASUAL',
+      'diff.classico':     'CLASSIC',
+      'diff.hardcore':     'HARDCORE',
+      'diff.desc.casual':  'Normal speed · wide platforms · frequent vines',
+      'diff.desc.classico':'Medium speed · varied platforms · normal vines',
+      'diff.desc.hardcore':'High speed · narrow platforms · frequent dry vines',
+      'ach.title':         'ACHIEVEMENTS',
+      'ach.back':          '← BACK',
+      'ach.unlocked':      'UNLOCKED',
+      'ach.toast':         'ACHIEVEMENT:',
+      'cred.title':        'CREDITS',
+      'cred.back':         '← BACK',
+      'stats.title':       'STATISTICS',
+      'stats.height':      'HEIGHT',
+      'stats.maxHeight':   '↑ MAX REACHED',
+      'stats.totalHeight': '↕ TOTAL CLIMBED',
+      'stats.recScore':    '🏆 SCORE RECORD',
+      'stats.sessions':    '🎮 SESSIONS',
+      'stats.fruits':      'FRUITS COLLECTED',
+      'stats.total':       'TOTAL',
+      'stats.powerups':    'POWER-UPS COLLECTED',
+      'stats.back':        '← BACK',
+      'hud.height':        'Height:',
+      'hud.score':         'Pts:',
+      'hud.record':        'Record:',
+      'hud.bonus':         'Bonus:',
+      'hud.m':             'm',
+      'pu.double':         '×2 Fruits',
+      'pu.slow':           'Slow Time',
+      'pu.djump':          'Double Jump',
+      'pu.whip':           'Vine Whip',
+      'pu.double.short':   '×2 FRUIT',
+      'pu.slow.short':     'SLOW',
+      'pu.djump.short':    '2× JUMP',
+      'pu.whip.short':     'WHIP',
+      'pu.expired':        'Power-up expired!',
+      'bonus.title':       '⭐ BONUS ZONE ⭐',
+      'bonus.score':       'Bonus:',
+      'bonus.exit':        '⬆ EXIT',
+      'bonus.choose':      'Choose a Power-Up!',
+    },
+    'ES': {
+      'menu.play':         '▶ JUGAR',
+      'menu.settings':     '⚙ AJUSTES',
+      'menu.achievements': '★ LOGROS',
+      'menu.stats':        '📊 ESTADÍSTICAS',
+      'menu.credits':      'CRÉDITOS',
+      'go.title':          'GAME OVER',
+      'go.height':         'ALTURA MÁX.',
+      'go.score':          'PUNTOS',
+      'go.recHeight':      '🏆 RÉCORD ALTURA',
+      'go.recScore':       '🏆 RÉCORD PTS',
+      'go.share':          '🔗 COMPARTIR',
+      'go.play':           '↺ JUGAR',
+      'go.menu':           '← MENÚ',
+      'go.unit.m':         'metros',
+      'go.unit.pts':       'pts',
+      'pause.title':       'PAUSA',
+      'pause.resume':      '▶ CONTINUAR',
+      'pause.restart':     '↺ REINICIAR',
+      'pause.settings':    '⚙ AJUSTES',
+      'pause.menu':        '← MENÚ',
+      'cfg.title':         'AJUSTES',
+      'cfg.difficulty':    'DIFICULTAD',
+      'cfg.lang':          'IDIOMA',
+      'cfg.data':          'DATOS',
+      'cfg.reset':         '🗑 BORRAR PROGRESO',
+      'cfg.resetConfirm':  '¿Borrar TODO el progreso?<br>Esta acción no se puede deshacer.',
+      'cfg.resetYes':      '✓ BORRAR',
+      'cfg.resetNo':       '✗ CANCELAR',
+      'cfg.back':          '← VOLVER',
+      'diff.casual':       'FÁCIL',
+      'diff.classico':     'CLÁSICO',
+      'diff.hardcore':     'HARDCORE',
+      'diff.desc.casual':  'Velocidad normal · plataformas anchas · lianas frecuentes',
+      'diff.desc.classico':'Velocidad media · plataformas variadas · lianas normales',
+      'diff.desc.hardcore':'Velocidad alta · plataformas estrechas · lianas secas frecuentes',
+      'ach.title':         'LOGROS',
+      'ach.back':          '← VOLVER',
+      'ach.unlocked':      'DESBLOQUEADOS',
+      'ach.toast':         'LOGRO:',
+      'cred.title':        'CRÉDITOS',
+      'cred.back':         '← VOLVER',
+      'stats.title':       'ESTADÍSTICAS',
+      'stats.height':      'ALTURA',
+      'stats.maxHeight':   '↑ MÁX. ALCANZADA',
+      'stats.totalHeight': '↕ TOTAL ESCALADO',
+      'stats.recScore':    '🏆 RÉCORD PTS',
+      'stats.sessions':    '🎮 PARTIDAS',
+      'stats.fruits':      'FRUTAS RECOGIDAS',
+      'stats.total':       'TOTAL',
+      'stats.powerups':    'POWER-UPS RECOGIDOS',
+      'stats.back':        '← VOLVER',
+      'hud.height':        'Altura:',
+      'hud.score':         'Pts:',
+      'hud.record':        'Récord:',
+      'hud.bonus':         'Bonus:',
+      'hud.m':             'm',
+      'pu.double':         '×2 Frutas',
+      'pu.slow':           'Cámara Lenta',
+      'pu.djump':          'Doble Salto',
+      'pu.whip':           'Látigo de Liana',
+      'pu.double.short':   '×2 FRUTA',
+      'pu.slow.short':     'LENTO',
+      'pu.djump.short':    '2× SALTO',
+      'pu.whip.short':     'LÁTIGO',
+      'pu.expired':        '¡Power-up expiró!',
+      'bonus.title':       '⭐ ZONA BONUS ⭐',
+      'bonus.score':       'Bonus:',
+      'bonus.exit':        '⬆ SALIDA',
+      'bonus.choose':      '¡Elige un Power-Up!',
+    },
+  },
+
+  // Atalho de tradução
+  t(key) {
+    const lang = this.language || 'PT-BR';
+    return (this.LANG[lang] && this.LANG[lang][key]) || this.LANG['PT-BR'][key] || key;
+  },
+
   resetAll() {
-    // Remove apenas progresso — mantém configurações (dificuldade e idioma)
     const diff = this.difficulty;
     const lang = this.language;
     localStorage.clear();
-    this.bestHeight = 0;
-    this.bestScore  = 0;
+    this.bestHeight  = 0;
+    this.bestScore   = 0;
     this.stats = {
       totalHeight:   0,
       totalPartidas: 0,
       fruits:  { banana:0, manga:0, abacaxi:0, pitanga:0, jabuticaba:0 },
       powerups:{ double:0, djump:0, whip:0, slow:0 },
+      vineUses: 0,
     };
+    // Limpa estado de conquistas — mantém apenas a definição
+    this.achievements = {};
     // Restaura configurações
     this.difficulty = diff;
     this.language   = lang;
@@ -753,34 +1034,143 @@ const UI = {
   },
 
   // ── Dificuldade ────────────────────────────────────────────────────
-  DIFF_DESC: {
-    'CASUAL':   'Velocidade normal · plataformas largas · cipós frequentes',
-    'CLÁSSICO': 'Velocidade média · plataformas variadas · cipós normais',
-    'HARDCORE': 'Velocidade alta · plataformas estreitas · cipós secos frequentes',
-  },
   selectDiff(key, el) {
     document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('on'));
     if (el) el.classList.add('on');
     GameState.difficulty = key;
     GameState.saveSettings();
+    // Atualiza descrição no idioma atual
     const desc = document.getElementById('diffDesc');
-    if (desc) desc.textContent = this.DIFF_DESC[key] || '';
+    const descKey = { 'CASUAL':'diff.desc.casual', 'CLÁSSICO':'diff.desc.classico', 'HARDCORE':'diff.desc.hardcore' }[key];
+    if (desc && descKey) desc.textContent = GameState.t(descKey);
   },
+
   selectLang(key, el) {
     document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('on'));
     if (el) el.classList.add('on');
     GameState.language = key;
     GameState.saveSettings();
+    this.applyLang();
+  },
+
+  // ── Aplica idioma atual a todos os elementos [data-i18n] e textos fixos ──
+  applyLang() {
+    const t = k => GameState.t(k);
+
+    // Helper: seta textContent preservando ícones (&#xxx;) no início
+    const setText = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(key);
+    };
+    const setHTML = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = t(key);
+    };
+
+    // ── Menu principal ──
+    const btnPlay = document.getElementById('menuBtnPlay');
+    if (btnPlay) btnPlay.textContent = t('menu.play');
+    const btnCfg = document.getElementById('menuBtnConfig');
+    if (btnCfg) btnCfg.textContent = t('menu.settings');
+    const btnAch = document.getElementById('menuBtnAch');
+    if (btnAch) btnAch.textContent = t('menu.achievements');
+    const btnStats = document.getElementById('menuBtnStats');
+    if (btnStats) btnStats.textContent = t('menu.stats');
+    const btnCred = document.getElementById('menuBtnCredits');
+    if (btnCred) btnCred.textContent = t('menu.credits');
+
+    // ── Game Over ──
+    const goTitle = document.querySelector('#overlay-gameover .panel-title');
+    if (goTitle) goTitle.textContent = t('go.title');
+    document.querySelectorAll('#overlay-gameover .score-label').forEach((el, i) => {
+      el.textContent = i === 0 ? t('go.height') : t('go.score');
+    });
+    document.querySelectorAll('#overlay-gameover .score-unit').forEach((el, i) => {
+      el.textContent = i === 0 ? t('go.unit.m') : t('go.unit.pts');
+    });
+    document.querySelectorAll('#overlay-gameover .sb-label').forEach((el, i) => {
+      el.textContent = i === 0 ? t('go.recHeight') : t('go.recScore');
+    });
+    const goBtnShare = document.getElementById('goBtnShare');
+    if (goBtnShare) goBtnShare.textContent = t('go.share');
+    const goBtnPlay = document.getElementById('goBtnPlay');
+    if (goBtnPlay) goBtnPlay.textContent = t('go.play');
+    const goBtnMenu = document.getElementById('goBtnMenu');
+    if (goBtnMenu) goBtnMenu.textContent = t('go.menu');
+
+    // ── Pause ──
+    const pauseTitle = document.querySelector('#overlay-pause .panel-title');
+    if (pauseTitle) pauseTitle.textContent = t('pause.title');
+    const pResume = document.getElementById('pauseBtnResume');
+    if (pResume) pResume.textContent = t('pause.resume');
+    const pRestart = document.getElementById('pauseBtnRestart');
+    if (pRestart) pRestart.textContent = t('pause.restart');
+    const pCfg = document.getElementById('pauseBtnConfig');
+    if (pCfg) pCfg.textContent = t('pause.settings');
+    const pMenu = document.getElementById('pauseBtnMenu');
+    if (pMenu) pMenu.textContent = t('pause.menu');
+
+    // ── Config ──
+    const cfgTitle = document.querySelector('#overlay-config .panel-title');
+    if (cfgTitle) cfgTitle.textContent = t('cfg.title');
+    const cfgReset = document.getElementById('configBtnReset');
+    if (cfgReset) cfgReset.textContent = t('cfg.reset');
+    const cfgResetConfirm = document.querySelector('#resetConfirm div[style*="line-height"]');
+    if (cfgResetConfirm) cfgResetConfirm.innerHTML = t('cfg.resetConfirm');
+    const cfgYes = document.getElementById('configBtnResetConfirm');
+    if (cfgYes) cfgYes.textContent = t('cfg.resetYes');
+    const cfgNo = document.getElementById('configBtnResetCancel');
+    if (cfgNo) cfgNo.textContent = t('cfg.resetNo');
+    const cfgBack = document.getElementById('configBtnBack');
+    if (cfgBack) cfgBack.textContent = t('cfg.back');
+    // Botões de dificuldade
+    const diffIds = { 'diffCasual':'diff.casual', 'diffClassico':'diff.classico', 'diffHardcore':'diff.hardcore' };
+    Object.entries(diffIds).forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(key);
+    });
+    // Descrição da dificuldade atual
+    const dd = document.getElementById('diffDesc');
+    const descKey = { 'CASUAL':'diff.desc.casual', 'CLÁSSICO':'diff.desc.classico', 'HARDCORE':'diff.desc.hardcore' }[GameState.difficulty];
+    if (dd && descKey) dd.textContent = t(descKey);
+
+    // ── Conquistas ──
+    const achTitle = document.querySelector('#overlay-achievements .panel-title');
+    if (achTitle) achTitle.textContent = t('ach.title');
+    const achBack = document.getElementById('achBtnBack');
+    if (achBack) achBack.textContent = t('ach.back');
+
+    // ── Créditos ──
+    const credTitle = document.querySelector('#overlay-credits .panel-title');
+    if (credTitle) credTitle.textContent = t('cred.title');
+    const credBack = document.getElementById('creditsBtnBack');
+    if (credBack) credBack.textContent = t('cred.back');
+
+    // ── Estatísticas ──
+    const statsTitle = document.querySelector('#overlay-stats .panel-title');
+    if (statsTitle) statsTitle.textContent = t('stats.title');
+    const statsBack = document.getElementById('statsBtnBack');
+    if (statsBack) statsBack.textContent = t('stats.back');
   },
 
   // ── Game Over: preenche dados reais ───────────────────────────────
   showGameOver(maxHeight, score) {
-    document.getElementById('goHeight').textContent   = maxHeight;
-    document.getElementById('goScore').textContent    = score;
-    document.getElementById('goBestHeight').textContent = GameState.bestHeight + 'm';
+    const t = k => GameState.t(k);
+    document.getElementById('goHeight').textContent     = maxHeight;
+    document.getElementById('goScore').textContent      = score;
+    document.getElementById('goBestHeight').textContent = GameState.bestHeight + t('hud.m');
     document.getElementById('goBestScore').textContent  = GameState.bestScore + ' pts';
-    document.getElementById('goShareText').innerHTML =
-      `&#127823; Monkey Climber<br>&#8679; Altura: ${maxHeight}m | &#127820; Pts: ${score}<br>Consegue superar?`;
+    // Share text adapta ao idioma
+    const shareLines = {
+      'PT-BR': `🍌 Monkey Climber\n↑ Altura: ${maxHeight}m | 🍊 Pts: ${score}\nConsegue superar?`,
+      'EN':    `🍌 Monkey Climber\n↑ Height: ${maxHeight}m | 🍊 Score: ${score}\nCan you beat this?`,
+      'ES':    `🍌 Monkey Climber\n↑ Altura: ${maxHeight}m | 🍊 Pts: ${score}\n¿Puedes superarlo?`,
+    };
+    const sharePlain = shareLines[GameState.language] || shareLines['PT-BR'];
+    // Versão HTML para exibição no overlay
+    document.getElementById('goShareText').innerHTML = sharePlain.replace(/\n/g, '<br>');
+    // Guarda versão texto simples para o clipboard / Web Share
+    document.getElementById('goShareText').dataset.plain = sharePlain;
     this.show('gameover');
   },
 
@@ -818,38 +1208,85 @@ const UI = {
   },
 
   // ── Conquistas ─────────────────────────────────────────────────────
-  ACHIEVEMENTS: [
-    { icon:'🍌', name:'Banana Split',    desc:'Colete 100 bananas',        cat:'frutas', stars:1, prog:0, unlocked:false },
-    { icon:'🥭', name:'Rei da Manga',    desc:'Colete 50 mangas',          cat:'frutas', stars:1, prog:0, unlocked:false },
-    { icon:'🍍', name:'Tropical',        desc:'Colete 30 abacaxis',        cat:'frutas', stars:1, prog:0, unlocked:false },
-    { icon:'🍒', name:'Pitangueiro',     desc:'Colete 200 pitangas',       cat:'frutas', stars:2, prog:0, unlocked:false },
-    { icon:'🫐', name:'Jabuticabeiro',   desc:'Colete 10 jabuticabas',     cat:'frutas', stars:3, prog:0, unlocked:false },
-    { icon:'📏', name:'Alpinista',       desc:'Alcance 100m',              cat:'altura', stars:1, prog:40, unlocked:false },
-    { icon:'🏔️', name:'Escalador',      desc:'Alcance 500m',              cat:'altura', stars:2, prog:0, unlocked:false },
-    { icon:'☁️', name:'Nas Nuvens',      desc:'Alcance 1000m',             cat:'altura', stars:3, prog:0, unlocked:false },
-    { icon:'⭐', name:'Power Lover',     desc:'Colete 10 power-ups',       cat:'power',  stars:1, prog:30, unlocked:false },
-    { icon:'🌿', name:'Cipó Expert',     desc:'Use cipós 50 vezes',        cat:'cipos',  stars:2, prog:10, unlocked:false },
-    { icon:'⚡', name:'Sem Parar',       desc:'Jogue por 5 min seguidos',  cat:'sessao', stars:1, prog:0, unlocked:false },
-    { icon:'💀', name:'Hardcore!',       desc:'Complete uma partida no\nhardcore', cat:'dific', stars:3, prog:0, unlocked:false },
-  ],
   buildAch(filterCat='all') {
     const list = document.getElementById('achList');
     if (!list) return;
     list.innerHTML = '';
-    const filtered = filterCat==='all' ? this.ACHIEVEMENTS : this.ACHIEVEMENTS.filter(a=>a.cat===filterCat);
-    const unlocked = filtered.filter(a=>a.unlocked).length;
+
+    const defs = GameState.ACH_DEFS.map(achDef => {
+      const saved = GameState.achievements[achDef.id] || { unlocked: false, prog: 0 };
+      return { ...achDef, unlocked: saved.unlocked, prog: saved.prog };
+    });
+
+    const filtered = filterCat === 'all' ? defs : defs.filter(a => a.cat === filterCat);
+    const unlockedCount = filtered.filter(a => a.unlocked).length;
+
     const summary = document.createElement('div');
     summary.style.cssText = "font-family:'Press Start 2P',monospace;font-size:6px;color:#5a9a30;text-align:center;margin-bottom:7px;";
-    summary.textContent = unlocked+' / '+filtered.length+' DESBLOQUEADAS';
+    summary.textContent = unlockedCount + ' / ' + filtered.length + ' DESBLOQUEADAS';
     list.appendChild(summary);
+
+    const cats = [
+      {k:'all',l:'Todas'},{k:'altura',l:'Altura'},{k:'frutas',l:'Frutas'},
+      {k:'power',l:'Power'},{k:'cipos',l:'Cipós'},{k:'sessao',l:'Sessão'},{k:'dific',l:'Dific.'},
+    ];
+    const chipRow = document.createElement('div');
+    chipRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px;';
+    cats.forEach(c => {
+      const chip = document.createElement('div');
+      const on   = c.k === filterCat;
+      chip.style.cssText = "font-family:'Press Start 2P',monospace;font-size:5px;padding:3px 5px;cursor:pointer;"
+        + "border:1px solid " + (on ? '#ffd600' : '#3e2a1a') + ";"
+        + "background:" + (on ? 'rgba(255,214,0,0.1)' : 'rgba(62,42,26,0.4)') + ";"
+        + "color:" + (on ? '#ffd600' : '#9a7050') + ";";
+      chip.textContent = c.l;
+      chip.onclick = () => UI.buildAch(c.k);
+      chipRow.appendChild(chip);
+    });
+    list.appendChild(chipRow);
+
     filtered.forEach(a => {
       const el = document.createElement('div');
       el.className = 'ach-item' + (a.unlocked ? '' : ' locked');
-      const stars = Array.from({length:3},(_,i)=>'<div class="star'+(i<a.stars?' on':'')+'"></div>').join('');
-      const prog  = a.unlocked ? '' : `<div class="ach-prog"><div class="ach-prog-fill" style="width:${a.prog}%"></div></div>`;
-      el.innerHTML = '<div class="ach-icon">'+(a.unlocked?a.icon:'?')+'</div><div class="ach-info"><div class="ach-name">'+a.name+'</div><div class="ach-desc">'+a.desc+'</div><div class="ach-stars">'+stars+'</div>'+prog+'</div>';
+      const stars = Array.from({length:3}, (_,i) =>
+        '<div class="star' + (i < a.stars ? ' on' : '') + '"></div>'
+      ).join('');
+      const progBar = a.unlocked
+        ? ''
+        : '<div class="ach-prog"><div class="ach-prog-fill" style="width:' + a.prog + '%"></div></div>';
+      el.innerHTML = '<div class="ach-icon">' + (a.unlocked ? a.icon : '?') + '</div>'
+        + '<div class="ach-info">'
+        + '<div class="ach-name">' + a.name + '</div>'
+        + '<div class="ach-desc">' + a.desc + '</div>'
+        + '<div class="ach-stars">' + stars + '</div>'
+        + progBar + '</div>';
       list.appendChild(el);
     });
+  },
+
+  showAchToast(ach) {
+    let container = document.getElementById('ach-toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'ach-toast-container';
+      container.style.cssText = 'position:absolute;bottom:70px;left:0;right:0;display:flex;'
+        + 'flex-direction:column;align-items:center;gap:6px;z-index:200;pointer-events:none;';
+      const gc = document.getElementById('game-container');
+      if (gc) gc.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.style.cssText = 'background:#2d1a0a;border:2px solid #ffd600;padding:8px 14px;'
+      + "font-family:'Press Start 2P',monospace;font-size:6px;color:#ffd600;"
+      + 'display:flex;align-items:center;gap:8px;opacity:0;transition:opacity 0.3s;'
+      + 'box-shadow:0 2px 8px rgba(0,0,0,0.6);max-width:280px;text-align:center;';
+    toast.innerHTML = '<span style="font-size:14px;flex-shrink:0">' + ach.icon + '</span>'
+      + '<span>' + GameState.t('ach.toast') + '<br>' + ach.name + '</span>';
+    container.appendChild(toast);
+    requestAnimationFrame(() => { toast.style.opacity = '1'; });
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 350);
+    }, 2800);
   },
 
   // ── Inicialização dos overlays ─────────────────────────────────────
@@ -891,21 +1328,22 @@ const UI = {
     // Ícones de frutas e power-ups nas estatísticas
     this._drawStatIcons();
 
-    // Conquistas
+    // Conquistas — sincroniza progresso com dados atuais antes de renderizar
+    GameState.checkAchievements();
     this.buildAch();
 
-    // Configura dificuldade inicial (lida do GameState / localStorage)
+    // Configura dificuldade e idioma iniciais, depois aplica todas as traduções
     const DIFF_ID_MAP = { 'CASUAL':'diffCasual', 'CLÁSSICO':'diffClassico', 'HARDCORE':'diffHardcore' };
     document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('on'));
     const diffEl = document.getElementById(DIFF_ID_MAP[GameState.difficulty]);
     if (diffEl) diffEl.classList.add('on');
-    const dd = document.getElementById('diffDesc');
-    if (dd) dd.textContent = this.DIFF_DESC[GameState.difficulty] || '';
 
-    // Configura idioma inicial (lida do GameState / localStorage)
     document.querySelectorAll('.lang-btn').forEach(b => {
       b.classList.toggle('on', b.textContent.trim() === GameState.language);
     });
+
+    // Aplica idioma salvo a toda a UI
+    this.applyLang();
 
     // Piscar vaga-lumes
     setInterval(() => {
@@ -1011,6 +1449,7 @@ class MenuScene extends Phaser.Scene {
       UI.show('config');
     };
     document.getElementById('menuBtnAch').onclick = () => {
+      GameState.checkAchievements();
       UI.buildAch();
       UI.show('achievements');
     };
@@ -1059,7 +1498,7 @@ class MenuScene extends Phaser.Scene {
       UI.show('menu');
     };
     document.getElementById('goBtnShare').onclick = () => {
-      const text = document.getElementById('goShareText').innerText;
+      const el = document.getElementById('goShareText'); const text = el.dataset.plain || el.innerText;
       if (navigator.share) navigator.share({ text });
       else navigator.clipboard?.writeText(text);
     };
@@ -1521,12 +1960,16 @@ class GameScene extends Phaser.Scene {
     // Rastreamento de power-ups coletados na sessão
     this._sessionPowerups     = { double:0, djump:0, whip:0, slow:0 };
     this._sessionFruits       = { banana:0, manga:0, abacaxi:0, pitanga:0, jabuticaba:0 };
+    this._sessionVineUses     = 0;
+    this._sessionStart        = Date.now();
 
     // Velocidade de scroll lida do GameState (dificuldade)
     this.scrollSpeed          = dp.scrollSpeedBase;
     this.scrollSpeedBase      = dp.scrollSpeedBase;
     this.scrollSpeedMax       = dp.scrollSpeedMax;
     this._vineFreq            = dp.vineFreq;
+    this._gapMult             = dp.gapMult;
+    this._platWBonus          = dp.platWBonus;
 
     this.activePowerup        = null;
     this.powerupTimer         = null;
@@ -1566,10 +2009,11 @@ class GameScene extends Phaser.Scene {
 
     // ── HUD ───────────────────────────────────────────────────────────
     const hudStyle = { fontSize:'13px', fill:'#ffffff', fontFamily:'monospace', stroke:'#000000', strokeThickness:3 };
-    this.altText   = this.add.text(10, 10, 'Altura: 0m', hudStyle).setScrollFactor(0).setDepth(10);
-    this.fruitText = this.add.text(10, 28, 'Pts: 0',     hudStyle).setScrollFactor(0).setDepth(10);
+    const t = k => GameState.t(k);
+    this.altText   = this.add.text(10, 10, t('hud.height') + ' 0' + t('hud.m'), hudStyle).setScrollFactor(0).setDepth(10);
+    this.fruitText = this.add.text(10, 28, t('hud.score') + ' 0',               hudStyle).setScrollFactor(0).setDepth(10);
     const best = GameState.bestHeight;
-    this.bestText  = this.add.text(GAME_W - 10, 10, 'Recorde: ' + best + 'm',
+    this.bestText  = this.add.text(GAME_W - 10, 10, t('hud.record') + ' ' + best + t('hud.m'),
       { ...hudStyle, align:'right' }).setOrigin(1, 0).setScrollFactor(0).setDepth(10);
 
     const pauseBtn = this.add.text(GAME_W - 10, 44, '⏸', {
@@ -1769,10 +2213,10 @@ class GameScene extends Phaser.Scene {
 
     // HUD
     const altMDisplay = Math.max(0, Math.floor((this.startY - this.player.y) / 40));
-    this.altText.setText('Altura: ' + altMDisplay + 'm');
+    this.altText.setText(GameState.t('hud.height') + ' ' + altMDisplay + GameState.t('hud.m'));
     const mult = this.fruitMultiplier > 1 ? ' ×2' : '';
-    this.fruitText.setText('Pts: ' + this.score + mult);
-    this.bestText.setText('Recorde: ' + GameState.bestHeight + 'm');
+    this.fruitText.setText(GameState.t('hud.score') + ' ' + this.score + mult);
+    this.bestText.setText(GameState.t('hud.record') + ' ' + GameState.bestHeight + GameState.t('hud.m'));
 
     if (this.activePowerup) {
       const now = this.time.now, elapsed = now - this.activePowerup.startTime;
@@ -1790,18 +2234,33 @@ class GameScene extends Phaser.Scene {
 
   // ─── Game Over ────────────────────────────────────────────────────────
   triggerGameOver() {
-    // 1. Salva run — atualiza GameState.bestHeight / bestScore
-    GameState.saveRun(this.maxHeight, this.score, this._sessionFruits, this._sessionPowerups);
+    // 1. Salva run com todos os dados da sessão
+    const extraData = {
+      vineUses:   this._sessionVineUses || 0,
+      isHardcore: GameState.difficulty === 'HARDCORE',
+    };
+    const newAchs = GameState.saveRun(
+      this.maxHeight, this.score,
+      this._sessionFruits, this._sessionPowerups,
+      extraData
+    );
 
-    // 2. Atualiza o texto de recorde no HUD imediatamente (reflete novo recorde se batido)
+    // 2. Atualiza HUD com novo recorde imediatamente
     if (this.bestText) {
-      this.bestText.setText('Recorde: ' + GameState.bestHeight + 'm');
+      this.bestText.setText(GameState.t('hud.record') + ' ' + GameState.bestHeight + GameState.t('hud.m'));
     }
 
     // 3. Exibe overlay com dados reais
     UI.showGameOver(this.maxHeight, this.score);
 
-    // 4. Reconecta botões apontando para esta instância da cena
+    // 4. Mostra toasts de conquistas desbloqueadas (empilhados, 500ms de delay entre eles)
+    if (newAchs && newAchs.length > 0) {
+      newAchs.forEach((ach, i) => {
+        this.time.delayedCall(400 + i * 600, () => UI.showAchToast(ach));
+      });
+    }
+
+    // 5. Reconecta botões
     document.getElementById('goBtnPlay').onclick = () => {
       UI.hideAll();
       this.scene.resume();
@@ -1813,7 +2272,7 @@ class GameScene extends Phaser.Scene {
       this.scene.start('MenuScene');
     };
     document.getElementById('goBtnShare').onclick = () => {
-      const text = document.getElementById('goShareText').innerText;
+      const el = document.getElementById('goShareText'); const text = el.dataset.plain || el.innerText;
       if (navigator.share) navigator.share({ text });
       else navigator.clipboard?.writeText(text);
     };
@@ -1858,6 +2317,7 @@ class GameScene extends Phaser.Scene {
       this.isClimbing  = true;
       this.currentVine = vine;
       this.vineAnchorX = vine.x;
+      this._sessionVineUses++;
     }
   }
 
@@ -1962,17 +2422,17 @@ class GameScene extends Phaser.Scene {
   spawnPowerup(platX, platY) {
     const roll = Math.random();
     let type, key, color, label, duration;
-    if      (roll < 0.50) { type='double'; key='pw_double'; color=0xffaa00; label='×2 Frutas';       duration=15000; }
-    else if (roll < 0.70) { type='slow';   key='pw_slow';   color=0xcc88ff; label='Slow Time';       duration=15000; }
-    else if (roll < 0.90) { type='djump';  key='pw_djump';  color=0x44ddff; label='Pulo Duplo';      duration=20000; }
-    else                  { type='whip';   key='pw_whip';   color=0x88ff44; label='Chicote de Cipó'; duration=15000; }
+    if      (roll < 0.50) { type='double'; key='pw_double'; color=0xffaa00; label=GameState.t('pu.double'); duration=15000; }
+    else if (roll < 0.70) { type='slow';   key='pw_slow';   color=0xcc88ff; label=GameState.t('pu.slow');   duration=15000; }
+    else if (roll < 0.90) { type='djump';  key='pw_djump';  color=0x44ddff; label=GameState.t('pu.djump');  duration=20000; }
+    else                  { type='whip';   key='pw_whip';   color=0x88ff44; label=GameState.t('pu.whip');   duration=15000; }
     const pos = this.reachablePos(platX, platY);
     const pw = this.powerups.create(pos.x, pos.y, key);
     pw.setScale(1.4).setDepth(4);
     pw.body.setSize(20, 20, true);
     pw.pwType=type; pw.pwColor=color; pw.pwLabel=label; pw.pwDuration=duration;
     pw.refreshBody();
-    const shortName = { double:'×2 FRUTA', slow:'SLOW', djump:'2× PULO', whip:'CHICOTE' }[type];
+    const shortName = { double:GameState.t('pu.double.short'), slow:GameState.t('pu.slow.short'), djump:GameState.t('pu.djump.short'), whip:GameState.t('pu.whip.short') }[type];
     const lbl = this.add.text(pos.x, pos.y + 28, shortName, {
       fontSize:'9px', fill:'#ffffff', fontFamily:'monospace', stroke:'#000000', strokeThickness:3
     }).setOrigin(0.5).setDepth(6);
@@ -2010,7 +2470,7 @@ class GameScene extends Phaser.Scene {
     if (this.powerupTimer) { this.powerupTimer.remove(); this.powerupTimer=null; }
     this.activePowerup = null;
     if (!silent) {
-      const txt = this.add.text(GAME_W/2, GAME_H/2-40, 'Power-up expirou!', {
+      const txt = this.add.text(GAME_W/2, GAME_H/2-40, GameState.t('pu.expired'), {
         fontSize:'12px', fill:'#aaaaaa', fontFamily:'monospace', stroke:'#000', strokeThickness:2
       }).setOrigin(0.5).setScrollFactor(0).setDepth(20);
       this.tweens.add({ targets:txt, y:GAME_H/2-70, alpha:0, duration:1000, onComplete:()=>txt.destroy() });
@@ -2088,11 +2548,14 @@ class GameScene extends Phaser.Scene {
 
   // ─── Geração de plataformas ───────────────────────────────────────────
   getGap(y) {
-    const altM=Math.max(0,Math.floor((this.startY-y)/40));
-    if (altM<1000) return Phaser.Math.Between(70,80);
-    if (altM<2000) return Phaser.Math.Between(75,90);
-    if (altM<3000) return Phaser.Math.Between(80,100);
-    return Phaser.Math.Between(85,110);
+    const altM = Math.max(0, Math.floor((this.startY - y) / 40));
+    const mult  = this._gapMult || 1.0;
+    let base;
+    if      (altM < 1000) base = Phaser.Math.Between(70, 80);
+    else if (altM < 2000) base = Phaser.Math.Between(75, 90);
+    else if (altM < 3000) base = Phaser.Math.Between(80, 100);
+    else                  base = Phaser.Math.Between(85, 110);
+    return Math.round(base * mult);
   }
 
   spawnPlatforms() {
@@ -2110,14 +2573,19 @@ class GameScene extends Phaser.Scene {
   addPlatform(x, y, isFirst=false) {
     let platW;
     if (isFirst) {
-      platW=96;
+      platW = 96;
     } else {
-      const altM=Math.max(0,Math.floor((this.startY-y)/40));
-      const roll=Math.random();
-      if (altM<1000)      platW=roll<0.60?80:128;
-      else if (altM<2000) platW=roll<0.20?48:roll<0.70?80:128;
-      else if (altM<3000) platW=roll<0.35?48:roll<0.75?80:128;
-      else                platW=roll<0.40?48:roll<0.75?80:128;
+      const altM  = Math.max(0, Math.floor((this.startY - y) / 40));
+      const roll  = Math.random();
+      const bonus = this._platWBonus || 0;
+      // Tamanho base por altitude, depois ajustado pela dificuldade
+      let base;
+      if      (altM < 1000) base = roll < 0.60 ? 80 : 128;
+      else if (altM < 2000) base = roll < 0.20 ? 48 : roll < 0.70 ? 80 : 128;
+      else if (altM < 3000) base = roll < 0.35 ? 48 : roll < 0.75 ? 80 : 128;
+      else                  base = roll < 0.40 ? 48 : roll < 0.75 ? 80 : 128;
+      // Clamp para manter plataformas jogáveis em qualquer dificuldade
+      platW = Phaser.Math.Clamp(base + bonus, 32, 160);
     }
     const hasMoss=!isFirst&&Math.random()<0.20;
     const variant=hasMoss?'mossy':'normal';
@@ -2352,18 +2820,18 @@ class BonusScene extends Phaser.Scene {
     this.touchedVineThisFrame=false;
 
     const hs={fontSize:'13px',fill:'#ffe033',fontFamily:'monospace',stroke:'#000',strokeThickness:3};
-    this.add.text(W/2,10,'⭐ SEÇÃO BÔNUS ⭐',hs).setOrigin(0.5).setScrollFactor(0).setDepth(20);
-    this.scoreText=this.add.text(10,28,'Bônus: 0',hs).setScrollFactor(0).setDepth(20);
+    this.add.text(W/2,10,GameState.t('bonus.title'),hs).setOrigin(0.5).setScrollFactor(0).setDepth(20);
+    this.scoreText=this.add.text(10,28,GameState.t('bonus.score')+'0',hs).setScrollFactor(0).setDepth(20);
 
     this.pwBarBg=this.add.rectangle(W/2,H-14,162,12,0x000000,0.5).setScrollFactor(0).setDepth(21).setVisible(false);
     this.pwBar  =this.add.rectangle(W/2,H-14,160,10,0xffffff).setScrollFactor(0).setDepth(22).setVisible(false);
     this.pwIcon =this.add.text(10,H-24,'',{fontSize:'18px'}).setScrollFactor(0).setDepth(22).setVisible(false);
     this.pwBarLbl=this.add.text(W/2,H-28,'',{fontSize:'11px',fill:'#ffffff',fontFamily:'monospace',stroke:'#000',strokeThickness:3}).setOrigin(0.5).setScrollFactor(0).setDepth(22).setVisible(false);
 
-    this.exitIndicator=this.add.text(W/2,this.lastPlatY-30,'⬆ SAÍDA',{fontSize:'14px',fill:'#ffe033',fontFamily:'monospace',stroke:'#000',strokeThickness:3}).setOrigin(0.5).setDepth(6);
+    this.exitIndicator=this.add.text(W/2,this.lastPlatY-30,GameState.t('bonus.exit'),{fontSize:'14px',fill:'#ffe033',fontFamily:'monospace',stroke:'#000',strokeThickness:3}).setOrigin(0.5).setDepth(6);
     this.tweens.add({targets:this.exitIndicator,y:this.lastPlatY-40,duration:600,yoyo:true,repeat:-1});
 
-    this.chooseMsg=this.add.text(W/2,H/2,'Escolha um Power-Up!',{fontSize:'16px',fill:'#ffe033',fontFamily:'monospace',fontStyle:'bold',stroke:'#000',strokeThickness:4}).setOrigin(0.5).setScrollFactor(0).setDepth(25).setVisible(false);
+    this.chooseMsg=this.add.text(W/2,H/2,GameState.t('bonus.choose'),{fontSize:'16px',fill:'#ffe033',fontFamily:'monospace',fontStyle:'bold',stroke:'#000',strokeThickness:4}).setOrigin(0.5).setScrollFactor(0).setDepth(25).setVisible(false);
     this.activePowerup=null; this.powerupTimer=null;
   }
 
@@ -2401,10 +2869,10 @@ class BonusScene extends Phaser.Scene {
       if (isPenult) {
         this.penultY=y;
         const pwTypes=[
-          {type:'double',key:'pw_double',color:0xffaa00,label:'×2 Frutas',duration:15000},
-          {type:'slow',  key:'pw_slow',  color:0xcc88ff,label:'Slow Time',duration:15000},
-          {type:'djump', key:'pw_djump', color:0x44ddff,label:'Pulo Duplo',duration:20000},
-          {type:'whip',  key:'pw_whip',  color:0x88ff44,label:'Chicote',   duration:15000},
+          {type:'double',key:'pw_double',color:0xffaa00,label:GameState.t('pu.double'),duration:15000},
+          {type:'slow',  key:'pw_slow',  color:0xcc88ff,label:GameState.t('pu.slow'),  duration:15000},
+          {type:'djump', key:'pw_djump', color:0x44ddff,label:GameState.t('pu.djump'), duration:20000},
+          {type:'whip',  key:'pw_whip',  color:0x88ff44,label:GameState.t('pu.whip'),  duration:15000},
         ];
         const positions=[W*0.2,W*0.4,W*0.6,W*0.8];
         pwTypes.forEach((pw,idx)=>{
@@ -2454,7 +2922,7 @@ class BonusScene extends Phaser.Scene {
   collectFruit(player,fruit) {
     const base=fruit.fruitPts||10, mult=this.parentScene.fruitMultiplier||1, pts=base*mult;
     const fx=fruit.x,fy=fruit.y; fruit.destroy();
-    this.bonusScore+=pts; this.scoreText.setText('Bônus: '+this.bonusScore);
+    this.bonusScore+=pts; this.scoreText.setText(GameState.t('bonus.score')+this.bonusScore);
     this.parentScene.score+=pts; this.parentScene.fruitsCollected+=1;
     this.parentScene.checkBonusTrigger();
     const txt=this.add.text(fx,fy,'+'+pts,{fontSize:'13px',fill:'#ffe033',fontFamily:'monospace',stroke:'#000',strokeThickness:3}).setDepth(15);
