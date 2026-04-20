@@ -22,14 +22,17 @@
       width: 100%;
       height: 100vh;
       overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
     }
     #game-container {
       position: relative;
       width: 360px;
       height: 640px;
       margin: 0 auto;
-      top: 50%;
-      transform: translateY(-50%);
+      /* Escala proporcional para qualquer tela */
+      transform-origin: top center;
     }
     canvas { display: block; image-rendering: pixelated; }
   </style>
@@ -168,10 +171,11 @@
     .cred-title { font-family: 'Press Start 2P', monospace; font-size: 6px; color: #9a7050; margin-bottom: 5px; letter-spacing: .08em; }
     .cred-val { font-family: 'Press Start 2P', monospace; font-size: 7px; color: #fef9ec; line-height: 1.8; }
 
-    /* ── Macaco (menu) — estático, sem interatividade por ora ── */
+    /* ── Macaco animado no menu ── */
     .monkey-stage {
       position: relative; width: 100%; height: 180px;
       background: rgba(0,0,0,0.15); overflow: hidden; border-bottom: 3px solid #1a0a00;
+      z-index: 1;
     }
     .stage-floor { position: absolute; bottom: 0; left: 0; right: 0; height: 16px; background: #5c3e28; border-top: 2px solid #3a6a18; }
   </style>
@@ -195,7 +199,7 @@
       <canvas id="logoCanvas" width="300" height="76" style="width:300px;height:76px;image-rendering:pixelated;display:inline-block;"></canvas>
     </div>
 
-    <!-- Macaco decorativo (estático por ora) -->
+    <!-- Macaco animado no menu -->
     <div style="position:absolute;top:108px;left:0;right:0;">
       <div class="monkey-stage" id="monkeyStage">
         <canvas id="monkeyCanvas" width="360" height="190" style="position:absolute;inset:0;image-rendering:pixelated;"></canvas>
@@ -558,6 +562,7 @@ const GameState = {
       gapMult:         d === 'CASUAL' ? 0.80 : d === 'HARDCORE' ? 1.20 : 1.00,
       // Offset de largura das plataformas (Casual = maiores, Hardcore = menores)
       platWBonus:      d === 'CASUAL' ? 32  : d === 'HARDCORE' ? -24 : 0,
+      vineHitW:        d === 'CASUAL' ? 44  : d === 'HARDCORE' ? 24  : 36,
     };
   },
 
@@ -1310,12 +1315,113 @@ const UI = {
     document.querySelectorAll('.leaf-br').forEach(c => drawLeafCorner(c, 2));
     document.querySelectorAll('.leaf-bl').forEach(c => drawLeafCorner(c, 3));
 
-    // Macaco estático no menu (pose idle)
+    // Macaco animado no menu — idle, corrida e pulo
     const mc = document.getElementById('monkeyCanvas');
     if (mc) {
       const ct = mc.getContext('2d');
-      ct.clearRect(0, 0, mc.width, mc.height);
-      drawMonkeyUI(ct, 'idle', 180, 120, 180, 134);
+      const W  = mc.width;
+      const H  = mc.height;
+      const SCALE = 2.5;
+      // Chão: stage-floor tem 16px; pernas descem 11px abaixo do centro do corpo (no-scale)
+      // FLOOR_Y = H - 16 - 11*SCALE = 190 - 16 - 27.5 = 146.5
+      const FLOOR_Y = Math.round(H - 16 - 11 * SCALE);
+
+      const mk = {
+        x: W / 2, y: FLOOR_Y,
+        vx: 0, vy: 0,
+        onGround: true,
+        breathT: 0, frameT: 0, frame: 0,
+        pose: 'idle', dir: 1,
+        active: true,
+      };
+
+      const GRAV = 0.45, JUMP_V = -9;
+      const keys = {};
+      const onKey = e => { keys[e.key] = e.type === 'keydown'; };
+      document.addEventListener('keydown', onKey);
+      document.addEventListener('keyup',   onKey);
+
+      let tx0 = null, ty0 = null;
+      mc.addEventListener('touchstart', e => {
+        tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY;
+      }, { passive: true });
+      mc.addEventListener('touchmove', e => {
+        if (tx0 === null) return;
+        const dx = e.touches[0].clientX - tx0;
+        const dy = e.touches[0].clientY - ty0;
+        keys['ArrowRight'] = dx > 12;
+        keys['ArrowLeft']  = dx < -12;
+        if (dy < -20) keys['ArrowUp'] = true;
+      }, { passive: true });
+      mc.addEventListener('touchend', () => {
+        keys['ArrowLeft'] = keys['ArrowRight'] = keys['ArrowUp'] = false;
+        tx0 = ty0 = null;
+      }, { passive: true });
+
+      const loop = () => {
+        if (!mk.active) return;
+        requestAnimationFrame(loop);
+
+        const goL  = keys['ArrowLeft']  || keys['a'] || keys['A'];
+        const goR  = keys['ArrowRight'] || keys['d'] || keys['D'];
+        const jump = keys['ArrowUp']    || keys['w'] || keys['W'] || keys[' '];
+
+        if (goL) { mk.vx = -2.8; mk.dir = -1; }
+        else if (goR) { mk.vx = 2.8; mk.dir = 1; }
+        else { mk.vx *= 0.70; if (Math.abs(mk.vx) < 0.15) mk.vx = 0; }
+        mk.x = Math.max(20 * SCALE, Math.min(W - 20 * SCALE, mk.x + mk.vx));
+
+        if (jump && mk.onGround) {
+          mk.vy = JUMP_V; mk.onGround = false;
+          keys['ArrowUp'] = keys['w'] = keys['W'] = keys[' '] = false;
+        }
+        if (!mk.onGround) mk.vy += GRAV;
+        mk.y += mk.vy;
+        if (mk.y >= FLOOR_Y) { mk.y = FLOOR_Y; mk.vy = 0; mk.onGround = true; }
+
+        mk.pose = !mk.onGround ? 'jump'
+          : Math.abs(mk.vx) > 0.2 ? 'run'
+          : 'idle';
+
+        const fps = mk.pose === 'idle' ? 5 : 10;
+        mk.frameT += 16;
+        if (mk.frameT >= 1000 / fps) { mk.frameT = 0; mk.frame = (mk.frame + 1) % 2; }
+        mk.breathT += 0.04;
+
+        ct.clearRect(0, 0, W, H);
+
+        // Cipós decorativos
+        for (let y = 0; y < H; y += 2) {
+          const wL = Math.round(Math.sin(y / 18) * 2);
+          ct.fillStyle = y % 16 < 8 ? '#2d6a18' : '#1a4010';
+          ct.fillRect(wL + 3, y, 2, 2);
+          if (y % 24 === 0) { ct.fillStyle = '#4a9028'; ct.fillRect(wL + 5, y, 8, 3); }
+          const wR = Math.round(Math.sin((y + 12) / 18) * 2);
+          ct.fillStyle = y % 16 < 8 ? '#2d6a18' : '#1a4010';
+          ct.fillRect(W - 5 + wR, y, 2, 2);
+          if (y % 24 === 12) { ct.fillStyle = '#4a9028'; ct.fillRect(W - 13 + wR, y, 8, 3); }
+        }
+
+        // Macaco escalado
+        const breathOff = mk.pose === 'idle' ? Math.round(Math.sin(mk.breathT)) : 0;
+        ct.save();
+        ct.translate(mk.x, mk.y + breathOff);
+        ct.scale(SCALE, SCALE);
+        if (mk.dir < 0) ct.scale(-1, 1);
+        const drawPose = mk.pose === 'jump' ? 'jump' : mk.pose === 'run' ? 'runR' : 'idle';
+        drawMonkeyUI(ct, drawPose, 0, -11, 0, 0);
+        ct.restore();
+      };
+      requestAnimationFrame(loop);
+
+      const origHideAll = UI.hideAll.bind(UI);
+      UI.hideAll = function() { mk.active = false; origHideAll(); };
+      const origShow = UI.show.bind(UI);
+      UI.show = function(id) {
+        mk.active = (id === 'menu');
+        if (mk.active) requestAnimationFrame(loop);
+        origShow(id);
+      };
     }
 
     // Macaco triste no game over
@@ -1970,6 +2076,7 @@ class GameScene extends Phaser.Scene {
     this._vineFreq            = dp.vineFreq;
     this._gapMult             = dp.gapMult;
     this._platWBonus          = dp.platWBonus;
+    this._vineHitW            = dp.vineHitW;
 
     this.activePowerup        = null;
     this.powerupTimer         = null;
@@ -2513,14 +2620,22 @@ class GameScene extends Phaser.Scene {
   hookWhip(plat, anchorX, anchorY) {
     this.whipActive=false;
     if (this.whipSprite) { this.whipSprite.destroy(); this.whipSprite=null; }
-    if (this.whipLine)   { this.whipLine.destroy();   this.whipLine=null; }
-    const VINE_LEN=120, vineY=plat.y+VINE_LEN/2;
-    const vine=this.vines.create(anchorX,vineY,'vine');
-    vine.setDisplaySize(38,VINE_LEN).setDepth(2);
-    vine.body.setSize(24,VINE_LEN,true); vine.refreshBody();
+    if (this.whipLine)   { this.whipLine.destroy();   this.whipLine=null;   }
+
+    // Comprimento real = distância vertical do macaco até a plataforma
+    // Mínimo de 40px para o cipó ser visível, máximo de GAME_H para não ser absurdo
+    const VINE_LEN = Phaser.Math.Clamp(
+      Math.round(this.player.y - plat.y),
+      40, GAME_H
+    );
+    const vineY = plat.y + VINE_LEN / 2;
+
+    const vine = this.vines.create(anchorX, vineY, 'vine');
+    vine.setDisplaySize(38, VINE_LEN).setDepth(2);
+    vine.body.setSize(this._vineHitW||36, VINE_LEN, true); vine.refreshBody();
     vine.isDry=false; vine.breaking=false; vine.breakTimer=null;
     this.whipVine=vine; this.whipAnchorPlatY=plat.y;
-    const flash=this.add.text(anchorX,plat.y-20,'🌿',{fontSize:'18px'}).setDepth(10);
+    const flash=this.add.text(anchorX, plat.y-20, '🌿', {fontSize:'18px'}).setDepth(10);
     this.tweens.add({ targets:flash, y:plat.y-40, alpha:0, duration:600, onComplete:()=>flash.destroy() });
   }
 
@@ -2610,7 +2725,7 @@ class GameScene extends Phaser.Scene {
       const vineY=y+h/2;
       const vine=this.vines.create(vineX,vineY,vKey);
       vine.setDisplaySize(38,h).setDepth(2);
-      vine.body.setSize(24,h,true); vine.refreshBody();
+      vine.body.setSize(this._vineHitW||36,h,true); vine.refreshBody();
       vine.isDry=isDry; vine.breaking=false; vine.breakTimer=null;
     }
 
@@ -2904,16 +3019,16 @@ class BonusScene extends Phaser.Scene {
       const midCount=Math.max(0,Math.floor((vineH-TILE_H*2)/TILE_H));
       const realH=TILE_H*(2+midCount), startVY=midY-realH/2;
       const vTop=this.bVines.create(xPos,startVY+TILE_H/2,'vine_tile_top');
-      vTop.setDisplaySize(38,TILE_H);vTop.body.setSize(24,TILE_H,true);vTop.refreshBody();
+      vTop.setDisplaySize(38,TILE_H);vTop.body.setSize(36,TILE_H,true);vTop.refreshBody();
       vTop.isDry=false;vTop.breaking=false;
       for (let i=0;i<midCount;i++) {
         const vy=startVY+TILE_H+i*TILE_H+TILE_H/2;
         const vm=this.bVines.create(xPos,vy,'vine_tile_mid');
-        vm.setDisplaySize(38,TILE_H);vm.body.setSize(24,TILE_H,true);vm.refreshBody();
+        vm.setDisplaySize(38,TILE_H);vm.body.setSize(36,TILE_H,true);vm.refreshBody();
         vm.isDry=false;vm.breaking=false;
       }
       const vBot=this.bVines.create(xPos,startVY+realH-TILE_H/2,'vine_tile_bot');
-      vBot.setDisplaySize(38,TILE_H);vBot.body.setSize(24,TILE_H,true);vBot.refreshBody();
+      vBot.setDisplaySize(38,TILE_H);vBot.body.setSize(36,TILE_H,true);vBot.refreshBody();
       vBot.isDry=false;vBot.breaking=false;
     };
     makeLateralVine(19); makeLateralVine(W-19);
@@ -3094,9 +3209,20 @@ const phaserGame = new Phaser.Game({
 // src/ui/init.js  — inicializa os overlays após o Phaser estar pronto
 // ============================================================
 phaserGame.events.on('ready', () => {
-  // O CSS já centraliza #game-container.
-  // Só precisamos mover os overlays para dentro dele (sobre o canvas).
   const container = document.getElementById('game-container');
+
+  // ── Escala responsiva: mantém 360×640 mas cabe em qualquer tela ──
+  function scaleContainer() {
+    const scaleX = window.innerWidth  / GAME_W;
+    const scaleY = window.innerHeight / GAME_H;
+    const scale  = Math.min(scaleX, scaleY, 1); // nunca amplia além de 100%
+    container.style.transform = `scale(${scale})`;
+    // Centraliza verticalmente o espaço sobrando
+    const vSpace = window.innerHeight - GAME_H * scale;
+    container.style.marginTop = Math.max(0, vSpace / 2) + 'px';
+  }
+  scaleContainer();
+  window.addEventListener('resize', scaleContainer);
 
   document.querySelectorAll('.phaser-overlay').forEach(el => {
     container.appendChild(el);
