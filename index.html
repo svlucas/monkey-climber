@@ -1182,7 +1182,7 @@ const UI = {
     document.getElementById('goHeight').textContent     = maxHeight;
     document.getElementById('goScore').textContent      = score;
     document.getElementById('goBestHeight').textContent = GameState.bestHeight + t('hud.m');
-    document.getElementById('goBestScore').textContent  = GameState.bestScore + ' pts';
+    document.getElementById('goBestScore').textContent  = GameState.bestScore + ' ' + GameState.t('go.unit.pts');
     // Share text adapta ao idioma
     const shareLines = {
       'PT-BR': `🍌 Monkey Climber\n↑ Altura: ${maxHeight}m | 🍊 Pts: ${score}\nConsegue superar?`,
@@ -1225,7 +1225,7 @@ const UI = {
 
     // Melhor pontuação e total de partidas — atualiza se os elementos existirem
     const elBestScore = document.getElementById('statBestScore');
-    if (elBestScore) elBestScore.textContent = gs.bestScore + ' pts';
+    if (elBestScore) elBestScore.textContent = gs.bestScore + ' ' + GameState.t('go.unit.pts');
     const elPartidas  = document.getElementById('statTotalPartidas');
     if (elPartidas)  elPartidas.textContent  = s.totalPartidas || 0;
   },
@@ -1292,7 +1292,7 @@ const UI = {
     if (!container) {
       container = document.createElement('div');
       container.id = 'ach-toast-container';
-      container.style.cssText = 'position:absolute;bottom:70px;left:0;right:0;display:flex;'
+      container.style.cssText = 'position:absolute;top:16px;left:0;right:0;display:flex;'
         + 'flex-direction:column;align-items:center;gap:6px;z-index:200;pointer-events:none;';
       const gc = document.getElementById('game-container');
       if (gc) gc.appendChild(container);
@@ -1300,16 +1300,16 @@ const UI = {
     const toast = document.createElement('div');
     toast.style.cssText = 'background:#2d1a0a;border:2px solid #ffd600;padding:8px 14px;'
       + "font-family:'Press Start 2P',monospace;font-size:6px;color:#ffd600;"
-      + 'display:flex;align-items:center;gap:8px;opacity:0;transition:opacity 0.3s;'
-      + 'box-shadow:0 2px 8px rgba(0,0,0,0.6);max-width:280px;text-align:center;';
+      + 'display:flex;align-items:center;gap:8px;opacity:0;transition:opacity 0.25s;'
+      + 'box-shadow:0 2px 8px rgba(0,0,0,0.7);max-width:300px;text-align:center;';
     toast.innerHTML = '<span style="font-size:14px;flex-shrink:0">' + ach.icon + '</span>'
       + '<span>' + GameState.t('ach.toast') + '<br>' + ach.name + '</span>';
     container.appendChild(toast);
     requestAnimationFrame(() => { toast.style.opacity = '1'; });
     setTimeout(() => {
       toast.style.opacity = '0';
-      setTimeout(() => toast.remove(), 350);
-    }, 2800);
+      setTimeout(() => toast.remove(), 280);
+    }, 1500);
   },
 
   // ── Toast simples (compartilhar, feedback genérico) ────────────────
@@ -1358,8 +1358,10 @@ const UI = {
     document.querySelectorAll('.leaf-bl').forEach(c => drawLeafCorner(c, 3));
 
     // Macaco animado no menu — idle, corrida e pulo
+    // Guard: inicializa apenas uma vez (evita vazamento de listeners em reinicializações)
     const mc = document.getElementById('monkeyCanvas');
-    if (mc) {
+    if (mc && !mc._monkeyInit) {
+      mc._monkeyInit = true;
       const ct = mc.getContext('2d');
       const W  = mc.width;
       const H  = mc.height;
@@ -1679,8 +1681,9 @@ class GameScene extends Phaser.Scene {
     };
     const mkCanvas = (w,h)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
     const gen = (key,w,h,fn)=>{
+      // Não regenera se já existe — evita lentidão no scene.start()
+      if(this.textures.exists(key)) return;
       const c=mkCanvas(w,h); fn(c.getContext('2d'));
-      if(this.textures.exists(key)) this.textures.remove(key);
       this.textures.addCanvas(key,c);
     };
 
@@ -2168,16 +2171,30 @@ class GameScene extends Phaser.Scene {
     this.buildGestureInput();
 
     // ── HUD ───────────────────────────────────────────────────────────
-    const hudStyle = { fontSize:'13px', fill:'#ffffff', fontFamily:'monospace', stroke:'#000000', strokeThickness:3 };
+    // Fundo semitransparente para legibilidade sobre qualquer background
+    const hudBg = { fill:'rgba(0,0,0,0.45)', padding:{ x:6, y:3 } };
+    const hudStyle = { fontSize:'12px', fill:'#ffffff', fontFamily:'"Press Start 2P", monospace',
+                       stroke:'#000000', strokeThickness:2 };
     const t = k => GameState.t(k);
-    this.altText   = this.add.text(10, 10, t('hud.height') + ' 0' + t('hud.m'), hudStyle).setScrollFactor(0).setDepth(10);
-    this.fruitText = this.add.text(10, 28, t('hud.score') + ' 0',               hudStyle).setScrollFactor(0).setDepth(10);
-    const best = GameState.bestHeight;
-    this.bestText  = this.add.text(GAME_W - 10, 10, t('hud.record') + ' ' + best + t('hud.m'),
-      { ...hudStyle, align:'right' }).setOrigin(1, 0).setScrollFactor(0).setDepth(10);
 
-    const pauseBtn = this.add.text(GAME_W - 10, 44, '⏸', {
-      fontSize:'18px', stroke:'#000', strokeThickness:3
+    // Altura — canto superior esquerdo
+    this.altText = this.add.text(8, 8,
+      t('hud.height') + ' 0' + t('hud.m'), hudStyle)
+      .setScrollFactor(0).setDepth(10).setBackgroundColor('rgba(0,0,0,0.40)');
+    this.altText.setPadding(4, 2, 4, 2);
+
+    // Pontos — canto superior direito (origin 1,0 = ancora pela direita)
+    this.fruitText = this.add.text(GAME_W - 8, 8,
+      t('hud.score') + ' 0', hudStyle)
+      .setOrigin(1, 0).setScrollFactor(0).setDepth(10).setBackgroundColor('rgba(0,0,0,0.40)');
+    this.fruitText.setPadding(4, 2, 4, 2);
+
+    // bestText mantido mas invisível — atualizado no triggerGameOver
+    this.bestText = { setText: () => {} }; // stub — recorde exibido no Game Over overlay
+
+    // Botão de pause — canto superior direito abaixo do score
+    const pauseBtn = this.add.text(GAME_W - 8, 32, '⏸', {
+      fontSize:'16px', stroke:'#000', strokeThickness:2
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(10).setInteractive();
     pauseBtn.on('pointerdown', () => this.pauseGame());
 
@@ -2212,6 +2229,14 @@ class GameScene extends Phaser.Scene {
 
   // ─── Update ──────────────────────────────────────────────────────────
   update() {
+    // ── Parallax: move TileSprites em proporção ao scroll da câmera ──
+    if (this._bgLayers) {
+      const camY = this.cameras.main.scrollY;
+      this._bgLayers.forEach(layer => {
+        layer.tilePositionY = camY * layer._bgScrollF;
+      });
+    }
+
     if (this.isClimbing && this.currentVine) {
       if (!this.currentVine.active) {
         this.exitVine();
@@ -2416,7 +2441,8 @@ class GameScene extends Phaser.Scene {
     // 4. Mostra toasts de conquistas desbloqueadas (empilhados, 500ms de delay entre eles)
     if (newAchs && newAchs.length > 0) {
       newAchs.forEach((ach, i) => {
-        this.time.delayedCall(400 + i * 600, () => UI.showAchToast(ach));
+        // setTimeout nativo — dispara mesmo com a cena Phaser pausada
+        setTimeout(() => UI.showAchToast(ach), 600 + i * 400);
       });
     }
 
@@ -3042,30 +3068,21 @@ class GameScene extends Phaser.Scene {
       [40, 110, 200, 290, 330].forEach((x,i) => drawVine(x, 180+i*20, i));
     });
 
-    // ── Posiciona as camadas com scrollFactor para parallax ───────────
-    // scrollFactor 0 = fixo, 1 = move junto com câmera
-    const panelCount = Math.ceil(WORLD_H / GAME_H) + 2;
+    // ── Posiciona as camadas como TileSprite para parallax eficiente ──
+    // Um único TileSprite por camada, tile repete-se; offset atualizado no update()
+    const makeLayer = (key, scrollF, depth, alpha) => {
+      const ts = this.add.tileSprite(GAME_W/2, GAME_H/2, GAME_W, GAME_H, key)
+        .setDepth(depth).setAlpha(alpha).setScrollFactor(0);
+      ts._bgScrollF = scrollF;
+      return ts;
+    };
 
-    // Céu: quase fixo
-    for (let i = 0; i < panelCount; i++) {
-      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_sky')
-        .setScrollFactor(0.05).setDepth(-9).setAlpha(1);
-    }
-    // Árvores distantes
-    for (let i = 0; i < panelCount; i++) {
-      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_trees_far')
-        .setScrollFactor(0.15).setDepth(-8).setAlpha(0.85);
-    }
-    // Árvores médias
-    for (let i = 0; i < panelCount; i++) {
-      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_trees_mid')
-        .setScrollFactor(0.30).setDepth(-7).setAlpha(0.90);
-    }
-    // Cipós
-    for (let i = 0; i < panelCount; i++) {
-      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_vines')
-        .setScrollFactor(0.45).setDepth(-6).setAlpha(0.70);
-    }
+    this._bgLayers = [
+      makeLayer('bg_sky',       0.05, -9, 1.00),
+      makeLayer('bg_trees_far', 0.15, -8, 0.85),
+      makeLayer('bg_trees_mid', 0.30, -7, 0.90),
+      makeLayer('bg_vines',     0.45, -6, 0.70),
+    ];
   }
 
   // ─── Gesture input ────────────────────────────────────────────────────
