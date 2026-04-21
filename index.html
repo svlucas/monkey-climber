@@ -1,20 +1,4 @@
 <!DOCTYPE html>
-<!--
-    Monkey Climber
-    Copyright (C) 2024  svlucas
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program. If not, see <https://www.gnu.org/licenses/>.
--->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
@@ -421,13 +405,28 @@
         <div class="cred-section">
           <div class="cred-title">FERRAMENTAS</div>
           <div class="cred-val" style="font-size:6px;color:#9a7050;line-height:2.2;">
-            Engine · Phaser / Web<br>Arte · Aseprite + IA<br>Som · sfxr / Bfxr
+            Engine · Phaser 3 / HTML5<br>
+            Arte · Pixel Art + Claude IA<br>
+            Som · sfxr / Bfxr<br>
+            Dev · VS Code
+          </div>
+        </div>
+        <div class="cred-section">
+          <div class="cred-title">TECNOLOGIAS</div>
+          <div class="cred-val" style="font-size:6px;color:#9a7050;line-height:2.2;">
+            JavaScript ES2020<br>
+            Canvas 2D API<br>
+            Web Share API<br>
+            localStorage
           </div>
         </div>
         <div class="cred-section">
           <div class="cred-title">AGRADECIMENTOS</div>
           <div class="cred-val" style="font-size:6px;color:#9a7050;line-height:2.2;">
-            Família &amp; Amigos<br>Comunidade itch.io<br>Claude · Direção de Arte
+            Família &amp; Amigos<br>
+            Comunidade itch.io<br>
+            Richard Davey · Phaser<br>
+            Claude · Direção de Arte
           </div>
         </div>
         <div class="wood-sep" style="margin:12px 0 10px;"></div>
@@ -707,6 +706,7 @@ const GameState = {
       'bonus.score':       'Bônus:',
       'bonus.exit':        '⬆ SAÍDA',
       'bonus.choose':      'Escolha um Power-Up!',
+      'share.copied':      '✓ Copiado!',
     },
     'EN': {
       'menu.play':         '▶ PLAY',
@@ -778,6 +778,7 @@ const GameState = {
       'bonus.score':       'Bonus:',
       'bonus.exit':        '⬆ EXIT',
       'bonus.choose':      'Choose a Power-Up!',
+      'share.copied':      '✓ Copied!',
     },
     'ES': {
       'menu.play':         '▶ JUGAR',
@@ -849,6 +850,7 @@ const GameState = {
       'bonus.score':       'Bonus:',
       'bonus.exit':        '⬆ SALIDA',
       'bonus.choose':      '¡Elige un Power-Up!',
+      'share.copied':      '✓ ¡Copiado!',
     },
   },
 
@@ -1310,6 +1312,30 @@ const UI = {
     }, 2800);
   },
 
+  // ── Toast simples (compartilhar, feedback genérico) ────────────────
+  showSimpleToast(msg, duration = 2000) {
+    let container = document.getElementById('ach-toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'ach-toast-container';
+      container.style.cssText = 'position:absolute;bottom:70px;left:0;right:0;display:flex;'
+        + 'flex-direction:column;align-items:center;gap:6px;z-index:200;pointer-events:none;';
+      const gc = document.getElementById('game-container');
+      if (gc) gc.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.style.cssText = 'background:#1a2a10;border:2px solid #5a9030;padding:7px 16px;'
+      + "font-family:'Press Start 2P',monospace;font-size:6px;color:#a8d54f;"
+      + 'opacity:0;transition:opacity 0.25s;box-shadow:0 2px 8px rgba(0,0,0,0.6);';
+    toast.textContent = msg;
+    container.appendChild(toast);
+    requestAnimationFrame(() => { toast.style.opacity = '1'; });
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
+  },
+
   // ── Inicialização dos overlays ─────────────────────────────────────
   init() {
     // Fundos
@@ -1620,9 +1646,17 @@ class MenuScene extends Phaser.Scene {
       UI.show('menu');
     };
     document.getElementById('goBtnShare').onclick = () => {
-      const el = document.getElementById('goShareText'); const text = el.dataset.plain || el.innerText;
-      if (navigator.share) navigator.share({ text });
-      else navigator.clipboard?.writeText(text);
+      const el = document.getElementById('goShareText');
+      const text = el.dataset.plain || el.innerText;
+      if (navigator.share) {
+        navigator.share({ title: 'Monkey Climber', text }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(text).then(() => {
+          UI.showSimpleToast(GameState.t('share.copied') || '✓ Copiado!');
+        }).catch(() => {
+          UI.showSimpleToast('✗ Erro ao copiar');
+        });
+      }
     };
   }
 }
@@ -2025,7 +2059,10 @@ class GameScene extends Phaser.Scene {
     // Lê parâmetros de dificuldade do GameState
     const dp = GameState.diffParams();
 
-    this.add.rectangle(GAME_W/2, WORLD_H/2, GAME_W, WORLD_H, 0x0d1b2a).setDepth(-1);
+    // ── Fundo: céu noturno infinito com parallax ─────────────────────
+    this.add.rectangle(GAME_W/2, WORLD_H/2, GAME_W, WORLD_H, 0x050810).setDepth(-10);
+    this._buildBackground();
+
     const ground = this.add.rectangle(GAME_W/2, WORLD_H - 6, GAME_W, 12, 0x3d6b30, 0);
     this.physics.add.existing(ground, true);
     const wallL = this.add.rectangle(-5,       WORLD_H/2, 10, WORLD_H, 0x000000, 0);
@@ -2395,9 +2432,17 @@ class GameScene extends Phaser.Scene {
       this.scene.start('MenuScene');
     };
     document.getElementById('goBtnShare').onclick = () => {
-      const el = document.getElementById('goShareText'); const text = el.dataset.plain || el.innerText;
-      if (navigator.share) navigator.share({ text });
-      else navigator.clipboard?.writeText(text);
+      const el = document.getElementById('goShareText');
+      const text = el.dataset.plain || el.innerText;
+      if (navigator.share) {
+        navigator.share({ title: 'Monkey Climber', text }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(text).then(() => {
+          UI.showSimpleToast(GameState.t('share.copied') || '✓ Copiado!');
+        }).catch(() => {
+          UI.showSimpleToast('✗ Erro ao copiar');
+        });
+      }
     };
 
     this.scene.pause();
@@ -2856,6 +2901,170 @@ class GameScene extends Phaser.Scene {
       const x=Phaser.Math.Between(60,GAME_W-60);
       this.addPlatform(x,this.nextPlatY);
       this.nextPlatY-=this.getGap(this.nextPlatY);
+    }
+  }
+
+  // ─── Fundo artístico com parallax ─────────────────────────────────────
+  _buildBackground() {
+    // Técnica: vários painéis de textura gerados em canvas e adicionados
+    // como sprites com scrollFactor < 1 para efeito parallax.
+    // Cada painel é GAME_W x GAME_H e se repete verticalmente.
+
+    const mkTex = (key, fn) => {
+      if (this.textures.exists(key)) return;
+      const c = document.createElement('canvas');
+      c.width = GAME_W; c.height = GAME_H;
+      fn(c.getContext('2d'));
+      this.textures.addCanvas(key, c);
+    };
+
+    // ── Camada 0: céu gradiente com estrelas ──────────────────────────
+    mkTex('bg_sky', ct => {
+      // Gradiente: azul-noite no topo → azul-selva no fundo
+      const gr = ct.createLinearGradient(0, 0, 0, GAME_H);
+      gr.addColorStop(0,   '#040c1a');
+      gr.addColorStop(0.5, '#0a1a30');
+      gr.addColorStop(1,   '#091808');
+      ct.fillStyle = gr; ct.fillRect(0, 0, GAME_W, GAME_H);
+
+      // Estrelas
+      const rng = (s) => { let x=Math.sin(s)*43758.5453|0; return (x<0?-x:x)/2147483647; };
+      for (let i = 0; i < 120; i++) {
+        const sx = rng(i*3+1) * GAME_W;
+        const sy = rng(i*3+2) * GAME_H * 0.7;
+        const sz = rng(i*3+3) < 0.15 ? 1.5 : 1;
+        const bright = 0.4 + rng(i*3) * 0.6;
+        ct.fillStyle = `rgba(200,220,255,${bright.toFixed(2)})`;
+        ct.fillRect(Math.round(sx), Math.round(sy), sz, sz);
+      }
+
+      // Lua
+      const moonX = 280, moonY = 60, moonR = 20;
+      ct.fillStyle = '#c8d8f0';
+      ct.beginPath(); ct.arc(moonX, moonY, moonR, 0, Math.PI*2); ct.fill();
+      // sombra da lua
+      ct.fillStyle = '#0a1a30';
+      ct.beginPath(); ct.arc(moonX-6, moonY-4, moonR-2, 0, Math.PI*2); ct.fill();
+      // halo suave
+      ct.strokeStyle = 'rgba(200,220,255,0.15)'; ct.lineWidth = 6;
+      ct.beginPath(); ct.arc(moonX, moonY, moonR+5, 0, Math.PI*2); ct.stroke();
+    });
+
+    // ── Camada 1: silhueta de árvores distantes ───────────────────────
+    mkTex('bg_trees_far', ct => {
+      ct.clearRect(0, 0, GAME_W, GAME_H);
+      const drawTree = (x, baseY, w, h, col) => {
+        // Tronco
+        ct.fillStyle = '#0a0f08';
+        ct.fillRect(x - 2, baseY - Math.round(h*0.3), 4, Math.round(h*0.35));
+        // Copa triangular em camadas
+        for (let i = 0; i < 3; i++) {
+          const ly = baseY - h + i * Math.round(h*0.25);
+          const lw = w - i * Math.round(w*0.15);
+          ct.fillStyle = col;
+          ct.beginPath();
+          ct.moveTo(x - lw/2, ly + Math.round(h*0.35));
+          ct.lineTo(x, ly);
+          ct.lineTo(x + lw/2, ly + Math.round(h*0.35));
+          ct.closePath(); ct.fill();
+        }
+      };
+      const trees = [
+        [30,  GAME_H, 50, 160, '#0d1f0c'],
+        [90,  GAME_H, 40, 130, '#0f2410'],
+        [160, GAME_H, 60, 190, '#0a1a09'],
+        [240, GAME_H, 45, 150, '#0d1f0c'],
+        [310, GAME_H, 55, 170, '#0a1a09'],
+        [360, GAME_H, 40, 140, '#0f2410'],
+      ];
+      trees.forEach(([x,y,w,h,c]) => drawTree(x,y,w,h,c));
+    });
+
+    // ── Camada 2: árvores médias ──────────────────────────────────────
+    mkTex('bg_trees_mid', ct => {
+      ct.clearRect(0, 0, GAME_W, GAME_H);
+      // Palmeiras e árvores tropicais com folhagem
+      const drawPalm = (x, baseY, h, col, col2) => {
+        // Tronco curvo
+        ct.strokeStyle = '#1a1008'; ct.lineWidth = 5; ct.lineCap = 'round';
+        ct.beginPath();
+        ct.moveTo(x, baseY);
+        ct.quadraticCurveTo(x + 10, baseY - h*0.6, x - 5, baseY - h);
+        ct.stroke();
+        // Folhas em leque
+        for (let a = -80; a <= 80; a += 25) {
+          const rad = a * Math.PI / 180;
+          const lx = x - 5 + Math.sin(rad) * 35;
+          const ly = (baseY - h) - Math.cos(rad) * 20;
+          ct.strokeStyle = a % 50 === 0 ? col2 : col;
+          ct.lineWidth = 3;
+          ct.beginPath();
+          ct.moveTo(x - 5, baseY - h);
+          ct.quadraticCurveTo((x-5+lx)/2, (baseY-h+ly)/2 - 15, lx, ly);
+          ct.stroke();
+        }
+      };
+      const drawBush = (x, y, w, col) => {
+        ct.fillStyle = col;
+        for (let i = 0; i < 4; i++) {
+          const bx = x + (i-1.5)*w*0.3;
+          const by = y - i%2*8;
+          const br = w*0.25 + i%3*5;
+          ct.beginPath(); ct.arc(bx, by, br, 0, Math.PI*2); ct.fill();
+        }
+      };
+      drawPalm( 20, GAME_H, 220, '#1a3a10', '#2a5a18');
+      drawPalm(340, GAME_H, 200, '#1a3a10', '#2a5a18');
+      drawPalm(180, GAME_H, 260, '#142e0c', '#224a15');
+      drawBush( 60, GAME_H,  80, '#0f280a');
+      drawBush(140, GAME_H,  70, '#132c0e');
+      drawBush(270, GAME_H,  90, '#0f280a');
+      drawBush(310, GAME_H,  60, '#132c0e');
+    });
+
+    // ── Camada 3: cipós pendentes ──────────────────────────────────────
+    mkTex('bg_vines', ct => {
+      ct.clearRect(0, 0, GAME_W, GAME_H);
+      const drawVine = (x, len, swing) => {
+        ct.strokeStyle = '#1a4010'; ct.lineWidth = 2; ct.lineCap = 'round';
+        ct.beginPath(); ct.moveTo(x, 0);
+        for (let y = 0; y < len; y += 8) {
+          const wx = x + Math.sin(y/30 + swing) * 6;
+          ct.lineTo(wx, y);
+          // folhinhas
+          if (y % 40 === 0) {
+            ct.fillStyle = '#2a6018';
+            ct.beginPath(); ct.ellipse(wx+6, y, 5, 3, 0.5, 0, Math.PI*2); ct.fill();
+          }
+        }
+        ct.stroke();
+      };
+      [40, 110, 200, 290, 330].forEach((x,i) => drawVine(x, 180+i*20, i));
+    });
+
+    // ── Posiciona as camadas com scrollFactor para parallax ───────────
+    // scrollFactor 0 = fixo, 1 = move junto com câmera
+    const panelCount = Math.ceil(WORLD_H / GAME_H) + 2;
+
+    // Céu: quase fixo
+    for (let i = 0; i < panelCount; i++) {
+      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_sky')
+        .setScrollFactor(0.05).setDepth(-9).setAlpha(1);
+    }
+    // Árvores distantes
+    for (let i = 0; i < panelCount; i++) {
+      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_trees_far')
+        .setScrollFactor(0.15).setDepth(-8).setAlpha(0.85);
+    }
+    // Árvores médias
+    for (let i = 0; i < panelCount; i++) {
+      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_trees_mid')
+        .setScrollFactor(0.30).setDepth(-7).setAlpha(0.90);
+    }
+    // Cipós
+    for (let i = 0; i < panelCount; i++) {
+      this.add.image(GAME_W/2, GAME_H/2 + i*GAME_H, 'bg_vines')
+        .setScrollFactor(0.45).setDepth(-6).setAlpha(0.70);
     }
   }
 
