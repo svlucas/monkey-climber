@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monkey Climber — Jungle Background</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#060c06;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 12px 60px;}
+h1{font-family:'Press Start 2P',monospace;font-size:10px;color:#ffd600;margin-bottom:6px;text-shadow:2px 2px 0 #3a1a00;}
+.sub{font-family:'Press Start 2P',monospace;font-size:6px;color:#5a8a5a;margin-bottom:20px;letter-spacing:.08em;line-height:2.2;text-align:center;}
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:8px;}
+.ctrl-label{font-family:'Press Start 2P',monospace;font-size:6px;color:#5a8a5a;text-align:center;margin-bottom:14px;}
+.btn{font-family:'Press Start 2P',monospace;font-size:6px;padding:6px 12px;border:1px solid rgba(127,255,0,0.25);background:rgba(30,70,20,0.1);color:rgba(127,255,0,0.6);cursor:pointer;transition:all .12s;}
+.btn:hover{border-color:#7fff00;color:#7fff00;}
+.btn.on{border-color:#ffd600;color:#ffd600;background:rgba(255,214,0,0.05);}
+#cv{image-rendering:pixelated;image-rendering:crisp-edges;border:1px solid rgba(76,175,80,0.15);}
+.info{margin-top:10px;font-family:'Press Start 2P',monospace;font-size:6px;color:#3a6a3a;text-align:center;line-height:2.4;}
+</style>
+</head>
+<body>
+<h1>JUNGLE BACKGROUND</h1>
+<p class="sub">Pixel art procedural · Ciclo dia/noite automático<br>Paleta do guia de arte</p>
+
+<div class="controls">
+  <button class="btn" onclick="jumpTime(0)">🌙 Noite</button>
+  <button class="btn" onclick="jumpTime(0.22)">🌅 Amanhecer</button>
+  <button class="btn" onclick="jumpTime(0.5)">☀️ Meio-dia</button>
+  <button class="btn" onclick="jumpTime(0.75)">🌆 Entardecer</button>
+  <button class="btn on" id="btnAuto" onclick="toggleAuto()">▶ Auto</button>
+</div>
+<p class="ctrl-label">↑ ↓ para mover altitude · Auto: ciclo completo em ~60s</p>
+
+<canvas id="cv" width="300" height="480"></canvas>
+<div class="info" id="infoLabel">Altitude: 0m · Noite</div>
+
+<script>
+// ─── LOW-RES PIXEL ART CANVAS ────────────────────────────────
+// Render at 1/4 resolution then upscale — true pixel art feel
+const SCALE   = 2;          // display scale
+const PW      = 150;        // pixel canvas width  (300/2)
+const PH      = 240;        // pixel canvas height (480/2)
+
+const displayCv = document.getElementById('cv');
+displayCv.style.width  = (PW*SCALE*2) + 'px';
+displayCv.style.height = (PH*SCALE*2) + 'px';
+displayCv.width  = PW*SCALE;
+displayCv.height = PH*SCALE;
+
+// offscreen pixel canvas
+const offCv = document.createElement('canvas');
+offCv.width = PW; offCv.height = PH;
+const pc = offCv.getContext('2d');
+pc.imageSmoothingEnabled = false;
+
+const dc = displayCv.getContext('2d');
+dc.imageSmoothingEnabled = false;
+
+// ─── PIXEL HELPERS ───────────────────────────────────────────
+function p(x,y,r,g,b){ pc.fillStyle=`rgb(${r},${g},${b})`; pc.fillRect(x,y,1,1); }
+function pr(x,y,w,h,r,g,b){ pc.fillStyle=`rgb(${r},${g},${b})`; pc.fillRect(x,y,w,h); }
+function hexRGB(hex){ const n=parseInt(hex.slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255]; }
+function lerpRGB(a,b,t){ return [Math.round(a[0]+(b[0]-a[0])*t), Math.round(a[1]+(b[1]-a[1])*t), Math.round(a[2]+(b[2]-a[2])*t)]; }
+
+// ─── PALETA DO GUIA DE ARTE ──────────────────────────────────
+// Cores da selva (guia)
+const J = {
+  d1: hexRGB('#040c04'),
+  d2: hexRGB('#081408'),
+  d3: hexRGB('#0e2008'),
+  d4: hexRGB('#122a0a'),
+  d5: hexRGB('#1a3a10'),
+  d6: hexRGB('#244e18'),
+  d7: hexRGB('#2d6018'),
+  d8: hexRGB('#3a7020'),
+  hi: hexRGB('#4caf50'),
+  leaf: hexRGB('#a8d54f'),
+};
+
+// ─── CICLO DE COR DO CÉU ─────────────────────────────────────
+// time: 0..1 (0=meia-noite, 0.25=amanhecer, 0.5=meio-dia, 0.75=entardecer, 1=meia-noite)
+// skyGradient: array de cores para as faixas horizontais do céu
+// Cada keyframe tem N cores do topo para o horizonte.
+// Usamos MAIS faixas finas para ter step suave em pixel art.
+
+const SKY_KEYS = [
+  // t=0.00  meia-noite
+  { t:0.00, bands:[
+    '#030612','#040819','#060a1e','#080d24','#0a1028','#0c122c','#0e1430','#101634',
+    '#121838','#141a3c','#161c40','#181e44','#1a2048','#1b224a','#1c234c','#1d244e',
+  ]},
+  // t=0.18  pré-amanhecer (azul-roxo)
+  { t:0.18, bands:[
+    '#040818','#060b22','#0a0f2e','#0e1438','#141a44','#1a2050','#20275c','#262e64',
+    '#2c346c','#323a72','#383f76','#3c4478','#404878','#424a76','#444c74','#464e72',
+  ]},
+  // t=0.25  amanhecer
+  { t:0.25, bands:[
+    '#08091a','#0e0d22','#18122e','#26183a','#382040','#4c2a46','#62344a','#78404e',
+    '#8c4c50','#9e5850','#b0664e','#c07848','#cc8840','#d49838','#dca830','#e4b828',
+  ]},
+  // t=0.35  manhã
+  { t:0.35, bands:[
+    '#103060','#164080','#1e5098','#2860a8','#3472b4','#4080bc','#4e8ec4','#5a9ccc',
+    '#66aad4','#72b4da','#80bce0','#8cc4e4','#96cce8','#a0d2ec','#aad8ef','#b4def2',
+  ]},
+  // t=0.50  meio-dia
+  { t:0.50, bands:[
+    '#1840a0','#2050b8','#2c62cc','#3874da','#4484e4','#5090ec','#5e9cf0','#6ca8f4',
+    '#78b2f6','#84bcf8','#90c4fa','#9ccafa','#a6d0fb','#b0d6fc','#badafc','#c4defd',
+  ]},
+  // t=0.65  tarde
+  { t:0.65, bands:[
+    '#1840a0','#2250b0','#2c60bc','#3870c4','#4480cc','#508ed0','#5c9cd4','#68a8d8',
+    '#74b0dc','#80b8e0','#8cc0e4','#96c8e8','#a0ceed','#aad4f0','#b2d8f4','#badcf8',
+  ]},
+  // t=0.75  entardecer
+  { t:0.75, bands:[
+    '#08060e','#120a1a','#1e1028','#2e1838','#422044','#58284c','#6e3050','#843852',
+    '#9a4050','#ae4e48','#c05c3c','#ce6c2e','#d87c20','#e09014','#e8a20c','#f0b408',
+  ]},
+  // t=0.85  anoitecer
+  { t:0.85, bands:[
+    '#030410','#060818','#090c20','#0c1028','#0f1430','#121838','#151c40','#181e46',
+    '#1b214c','#1e244e','#212750','#242a52','#272d54','#293056','#2b3258','#2d3459',
+  ]},
+  // t=1.00  meia-noite (igual ao 0)
+  { t:1.00, bands:[
+    '#030612','#040819','#060a1e','#080d24','#0a1028','#0c122c','#0e1430','#101634',
+    '#121838','#141a3c','#161c40','#181e44','#1a2048','#1b224a','#1c234c','#1d244e',
+  ]},
+];
+
+function getSkyBands(t){
+  // find surrounding keyframes
+  let k0 = SKY_KEYS[0], k1 = SKY_KEYS[SKY_KEYS.length-1];
+  for(let i=0;i<SKY_KEYS.length-1;i++){
+    if(t>=SKY_KEYS[i].t && t<=SKY_KEYS[i+1].t){ k0=SKY_KEYS[i]; k1=SKY_KEYS[i+1]; break; }
+  }
+  const frac = k0.t===k1.t ? 0 : (t-k0.t)/(k1.t-k0.t);
+  // smoothstep
+  const sm = frac*frac*(3-2*frac);
+  return k0.bands.map((c,i)=>{
+    const a=hexRGB(c), b=hexRGB(k1.bands[i]||c);
+    return lerpRGB(a,b,sm);
+  });
+}
+
+// ─── SOL / LUA ───────────────────────────────────────────────
+function getCelestial(t){
+  // sun: rises at t=0.22, sets at t=0.78
+  // moon: visible t=0 to 0.20 and 0.80 to 1
+  const objs = [];
+
+  // SUN arc
+  if(t>0.18 && t<0.82){
+    const st = (t-0.18)/(0.82-0.18); // 0..1 across day
+    const sunAngle = Math.PI + st*Math.PI; // π to 2π (left to right arc)
+    const cx = Math.round(PW*0.5 + Math.cos(sunAngle)*PW*0.42);
+    const cy = Math.round(PH*0.48 + Math.sin(sunAngle)*PH*0.38);
+    // brightness based on time
+    const bri = t<0.3||t>0.7 ? 0.7 : 1.0;
+    objs.push({type:'sun', x:cx, y:cy, bri});
+  }
+
+  // MOON arc
+  if(t<0.22 || t>0.78){
+    const mt = t>0.78 ? (t-0.78)/0.44 : (t+0.22)/0.44;
+    const moonAngle = Math.PI + mt*Math.PI;
+    const cx = Math.round(PW*0.5 + Math.cos(moonAngle)*PW*0.38);
+    const cy = Math.round(PH*0.46 + Math.sin(moonAngle)*PH*0.34);
+    objs.push({type:'moon', x:cx, y:cy});
+  }
+  return objs;
+}
+
+function drawSun(cx,cy,bri){
+  // halo — concentric rings fading out
+  const haloSizes=[16,12,9,6];
+  const haloAlpha=[0.08,0.14,0.22,0.36];
+  haloSizes.forEach((r,i)=>{
+    const a=haloAlpha[i]*bri;
+    const col=[Math.round(255*a), Math.round(220*a), Math.round(100*a)];
+    for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+      if(dx*dx+dy*dy<=r*r){
+        const nx=cx+dx,ny=cy+dy;
+        if(nx>=0&&ny>=0&&nx<PW&&ny<PH){
+          // additive blend approximation — just paint if not yet painted
+          pc.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},${a})`;
+          pc.fillRect(nx,ny,1,1);
+        }
+      }
+    }
+  });
+  // disc
+  const disc=bri>0.8?[[255,252,200],[255,250,180],[255,255,255]]:[[240,180,80],[255,210,100],[255,240,200]];
+  [5,3,2].forEach((r,i)=>{
+    const [rr,gg,bb]=disc[i];
+    for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+      if(dx*dx+dy*dy<=r*r){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH)p(nx,ny,rr,gg,bb);}
+  });
+}
+
+function drawMoon(cx,cy){
+  // full disc
+  for(let dy=-5;dy<=5;dy++) for(let dx=-5;dx<=5;dx++)
+    if(dx*dx+dy*dy<=25){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH)p(nx,ny,204,224,248);}
+  // crescent bite (offset disc)
+  const bx=cx+4, by=cy-2;
+  for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++)
+    if(dx*dx+dy*dy<=16){const nx=bx+dx,ny=by+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH)p(nx,ny,0,0,0);} // will be overwritten by sky
+}
+
+// ─── ESTRELAS ────────────────────────────────────────────────
+function seededRand(seed){ let s=seed; return ()=>{ s=(s*1664525+1013904223)&0xffffffff; return(s>>>0)/0xffffffff; }; }
+const STARS=(()=>{
+  const r=seededRand(7);
+  return Array.from({length:80},()=>({ x:Math.floor(r()*PW), y:Math.floor(r()*PH*0.62), b:0.3+r()*0.7 }));
+})();
+
+function getStarAlpha(t){
+  // full at night, zero at day
+  if(t<0.18) return 1;
+  if(t<0.28) return 1-(t-0.18)/0.10;
+  if(t<0.72) return 0;
+  if(t<0.82) return (t-0.72)/0.10;
+  return 1;
+}
+
+// ─── JUNGLE LAYERS ───────────────────────────────────────────
+// yBase: fraction of PH where layer top starts (horizon)
+// speed: parallax multiplier vs altitude
+// Trees generated per layer with seeded positions
+
+const LAYERS = [
+  { speed:0.04, yBase:0.68, amp:7,  freq:0.020, seed:11, col:J.d3, treeH:28, treeW:10, treeN:5 },
+  { speed:0.09, yBase:0.72, amp:9,  freq:0.026, seed:21, col:J.d4, treeH:34, treeW:12, treeN:6 },
+  { speed:0.16, yBase:0.77, amp:11, freq:0.034, seed:31, col:J.d5, treeH:40, treeW:14, treeN:7 },
+  { speed:0.28, yBase:0.83, amp:13, freq:0.044, seed:41, col:J.d6, treeH:48, treeW:16, treeN:8 },
+];
+
+// Pre-generate tree positions per layer (stable)
+const TREE_DATA = LAYERS.map(layer=>{
+  const r = seededRand(layer.seed+100);
+  return Array.from({length:layer.treeN+4}, ()=>({ xFrac: r(), hOff: Math.floor(r()*8)-4, wOff: Math.floor(r()*6)-3 }));
+});
+
+function getJungleColor(layer, t){
+  // tint slightly warmer at dawn/dusk, cooler at day
+  const base = layer.col;
+  if(t>0.22&&t<0.32){ // dawn warm tint
+    const warm = lerpRGB(base,[base[0]+20,base[1]+8,base[2]-4],(t-0.22)/0.10);
+    return warm;
+  }
+  if(t>0.70&&t<0.80){ // dusk warm tint
+    const warm = lerpRGB(base,[base[0]+16,base[1]+6,base[2]-4],(t-0.70)/0.10);
+    return warm;
+  }
+  return base;
+}
+
+function drawLayer(layer, layerIdx, alt, t){
+  const r = seededRand(layer.seed);
+  const offset = alt * layer.speed;
+  const [cr,cg,cb] = getJungleColor(layer, t);
+
+  // Silhouette: scan each column
+  const baseY = Math.round(PH * layer.yBase);
+
+  for(let x=0;x<PW;x++){
+    const h1 = Math.sin((x+offset)*layer.freq) * layer.amp;
+    const h2 = Math.sin((x+offset*0.7+80)*layer.freq*1.8) * layer.amp*0.45;
+    const h3 = Math.sin((x+offset*1.4+200)*layer.freq*0.55) * layer.amp*0.25;
+    const top = Math.round(baseY - h1 - h2 - h3);
+    // fill column from top to bottom
+    if(top<PH) pr(x,top,1,PH-top,cr,cg,cb);
+  }
+
+  // Trees: placed at fixed x fractions, y follows terrain
+  TREE_DATA[layerIdx].forEach(td=>{
+    // x scrolls with layer
+    const rawX = td.xFrac * PW - (offset * layer.speed * 0.5) % PW;
+    // wrap
+    const tx = ((rawX % PW) + PW) % PW;
+    const xi = Math.round(tx);
+
+    // find terrain height at this x
+    const h1 = Math.sin((xi+offset)*layer.freq) * layer.amp;
+    const h2 = Math.sin((xi+offset*0.7+80)*layer.freq*1.8) * layer.amp*0.45;
+    const h3 = Math.sin((xi+offset*1.4+200)*layer.freq*0.55) * layer.amp*0.25;
+    const terrainTop = Math.round(baseY - h1 - h2 - h3);
+
+    const th = layer.treeH + td.hOff;
+    const tw = Math.round((layer.treeW + td.wOff) / 2);
+    const tbase = terrainTop;
+
+    // trunk
+    const trunkX = xi - 1;
+    const trunkY = tbase - th + Math.round(th*0.45);
+    if(trunkX>=0&&trunkX<PW) pr(trunkX, trunkY, 3, th - Math.round(th*0.45), cr,cg,cb);
+
+    // canopy: 3 overlapping disc blobs
+    [[0,-th+6,tw],[Math.round(-tw*0.5),-th+14,Math.round(tw*0.75)],[Math.round(tw*0.5),-th+12,Math.round(tw*0.7)]].forEach(([dx,dy,rad])=>{
+      const ccx=xi+dx, ccy=tbase+dy;
+      for(let ddy=-rad;ddy<=rad;ddy++) for(let ddx=-rad;ddx<=rad;ddx++){
+        if(ddx*ddx+ddy*ddy<=rad*rad){
+          const nx=ccx+ddx, ny=ccy+ddy;
+          if(nx>=0&&ny>=0&&nx<PW&&ny<PH) p(nx,ny,cr,cg,cb);
+        }
+      }
+    });
+  });
+}
+
+// ─── MIST BAND ───────────────────────────────────────────────
+function getMistColor(t){
+  if(t<0.20||t>0.80) return [20,40,20]; // night: barely visible dark green
+  if(t<0.30) return lerpRGB([20,40,20],[200,180,140],(t-0.20)/0.10); // dawn warm mist
+  if(t<0.70) return [180,220,180]; // day: light green mist
+  return lerpRGB([180,220,180],[200,160,120],(t-0.70)/0.10); // dusk warm
+}
+
+function drawMist(t){
+  const [mr,mg,mb] = getMistColor(t);
+  const mistY = Math.round(PH*0.72);
+  const alpha = t<0.18||t>0.82 ? 0.10 : t<0.28||t>0.72 ? 0.20 : 0.15;
+  for(let x=0;x<PW;x++){
+    for(let dy=0;dy<10;dy++){
+      const a = alpha * (1 - dy/10);
+      const my = mistY+dy;
+      if(my>=0&&my<PH){
+        pc.fillStyle=`rgba(${mr},${mg},${mb},${a})`;
+        pc.fillRect(x,my,1,1);
+      }
+    }
+  }
+}
+
+// ─── MAIN RENDER ─────────────────────────────────────────────
+function render(alt, t){
+  pc.clearRect(0,0,PW,PH);
+
+  // 1. SKY — smooth stepped bands
+  const bands = getSkyBands(t);
+  const bandH = Math.ceil(PH * 0.70 / bands.length);
+  bands.forEach(([r,g,b],i)=>{
+    pr(0, i*bandH, PW, bandH+1, r,g,b);
+  });
+  // ground fill
+  pr(0, Math.round(PH*0.70), PW, PH, ...J.d1);
+
+  // 2. STARS
+  const starA = getStarAlpha(t);
+  if(starA > 0.01){
+    STARS.forEach(s=>{
+      const sa = s.b * starA;
+      p(s.x, s.y, Math.round(200*sa+55), Math.round(220*sa+55), Math.round(255*sa));
+      if(s.b>0.8 && sa>0.5) p(s.x+1, s.y, Math.round(200*sa), Math.round(210*sa), Math.round(250*sa));
+    });
+  }
+
+  // 3. MOON (before sun, so sun goes on top)
+  const celestial = getCelestial(t);
+  celestial.filter(o=>o.type==='moon').forEach(o=>drawMoon(o.x,o.y));
+
+  // 4. SUN
+  celestial.filter(o=>o.type==='sun').forEach(o=>drawSun(o.x,o.y,o.bri));
+
+  // 5. SKY at horizon bleed (re-draw bottom bands over sun if needed)
+  const horizonBands = getSkyBands(t).slice(-3);
+  const hStart = Math.round(PH*0.55);
+  horizonBands.forEach(([r,g,b],i)=>{
+    const y = hStart + i*Math.ceil(PH*0.12);
+    // soft alpha band — helps sun blend into horizon
+    for(let dy=0;dy<Math.ceil(PH*0.12);dy++){
+      const ay = y+dy;
+      if(ay<PH) pc.fillStyle=`rgba(${r},${g},${b},${0.5+dy*0.04})`,pc.fillRect(0,ay,PW,1);
+    }
+  });
+
+  // 6. JUNGLE LAYERS (back to front)
+  LAYERS.forEach((layer,i) => drawLayer(layer, i, alt, t));
+
+  // 7. MIST
+  drawMist(t);
+
+  // 8. Upscale to display canvas
+  dc.clearRect(0,0,displayCv.width,displayCv.height);
+  dc.imageSmoothingEnabled=false;
+  dc.drawImage(offCv, 0, 0, PW, PH, 0, 0, displayCv.width, displayCv.height);
+}
+
+// ─── STATE ───────────────────────────────────────────────────
+let altitude = 0;
+let timeVal  = 0;       // 0..1
+let autoMode = true;
+let lastTS   = 0;
+const AUTO_CYCLE = 60;  // seconds for full day cycle
+
+const TIME_LABELS = [
+  [0.00,'Meia-noite'],[0.18,'Pré-amanhecer'],[0.25,'Amanhecer'],
+  [0.35,'Manhã'],[0.50,'Meio-dia'],[0.65,'Tarde'],
+  [0.75,'Entardecer'],[0.85,'Anoitecer'],[0.92,'Noite'],
+];
+function getTimeLabel(t){
+  let label = TIME_LABELS[0][1];
+  for(const [th,l] of TIME_LABELS){ if(t>=th) label=l; }
+  return label;
+}
+
+function frame(ts){
+  const dt = Math.min((ts-lastTS)/1000, 0.1);
+  lastTS = ts;
+
+  if(autoMode){
+    timeVal = (timeVal + dt/AUTO_CYCLE) % 1;
+  }
+
+  // scroll with keys
+  if(keys.up)   altitude = Math.max(0, altitude + 6*dt*60);
+  if(keys.down) altitude = Math.max(0, altitude - 6*dt*60);
+
+  render(altitude, timeVal);
+
+  // info
+  const altStr = altitude>=1000?(altitude/1000).toFixed(1)+'km':altitude.toFixed(0)+'m';
+  document.getElementById('infoLabel').textContent =
+    'Alt: '+altStr+' · '+getTimeLabel(timeVal)+' ('+Math.round(timeVal*100)+'%)';
+
+  requestAnimationFrame(frame);
+}
+
+const keys={up:false,down:false};
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'||e.key==='w') keys.up=true;
+  if(e.key==='ArrowDown'||e.key==='s') keys.down=true;
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowUp'||e.key==='w') keys.up=false;
+  if(e.key==='ArrowDown'||e.key==='s') keys.down=false;
+});
+
+function jumpTime(t){ timeVal=t; if(!autoMode) render(altitude,timeVal); }
+function toggleAuto(){
+  autoMode=!autoMode;
+  document.getElementById('btnAuto').textContent = autoMode?'⏸ Auto':'▶ Auto';
+  document.getElementById('btnAuto').classList.toggle('on',autoMode);
+}
+
+requestAnimationFrame(ts=>{ lastTS=ts; requestAnimationFrame(frame); });
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════
+PHASER.JS — JungleBackground.js
+Copie esta classe para o seu projeto.
+
+INTEGRAÇÃO:
+  // Em create():
+  this.jungleBg = new JungleBackground(this);
+
+  // Em update(time, delta):
+  const altMeters = (this.player.y - GROUND_Y) / PIXELS_PER_METER * -1;
+  this.jungleBg.update(altMeters, delta);
+
+CICLO DE DIA:
+  Por default o ciclo dura 10 minutos de jogo (600.000ms).
+  Passe cycleDuration no construtor para mudar.
+
+class JungleBackground {
+  constructor(scene, config = {}) {
+    this.scene = scene;
+    const W = scene.scale.width, H = scene.scale.height;
+    this.W = W; this.H = H;
+
+    // pixel art: render at half res, scale up
+    this.pw = W >> 1; this.ph = H >> 1;
+
+    this.rt   = scene.add.renderTexture(0, 0, W, H).setDepth(-10);
+    this.gfx  = scene.add.graphics().setVisible(false);
+    this.time = config.startTime  || 0;       // 0..1
+    this.cycle= config.cycleDuration || 600000; // ms
+    this._alt = 0; this._lastAlt = -99;
+  }
+
+  update(altMeters, deltaMs) {
+    this.time = (this.time + deltaMs / this.cycle) % 1;
+    const changed = Math.abs(altMeters - this._lastAlt) > 0.4 || true; // always redraw for time
+    if (!changed) return;
+    this._alt = altMeters; this._lastAlt = altMeters;
+    this._render();
+  }
+
+  _render() {
+    // Use the same band/layer logic from the preview,
+    // translated to Phaser.Graphics fillPoints / fillStyle calls.
+    // See full implementation at: github.com/yourrepo/monkey-climber
+  }
+}
+═══════════════════════════════════════════════════════════════ -->
+
+</body>
+</html>
