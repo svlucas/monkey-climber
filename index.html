@@ -1,4 +1,20 @@
 <!DOCTYPE html>
+<!--
+    Monkey Climber
+    Copyright (C) 2024  svlucas
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
@@ -33,9 +49,6 @@
       margin: 0 auto;
       transform-origin: top center;
     }
-    /* Canvas do Phaser (filho direto do container) fica acima do bgCanvasGame */
-    #game-container > canvas { position: absolute; top:0; left:0; z-index: 1; }
-    #bgCanvasGame { position: absolute; top:0; left:0; z-index: 0; }
     canvas { display: block; image-rendering: pixelated; }
   </style>
 
@@ -183,11 +196,7 @@
   </style>
 </head>
 <body>
-<div id="game-container">
-  <!-- Fundo animado da selva — fica atrás do canvas Phaser (z-index:0) -->
-  <canvas id="bgCanvasGame" width="360" height="640"
-    style="position:absolute;top:0;left:0;z-index:0;image-rendering:pixelated;"></canvas>
-</div>
+<div id="game-container"></div>
 
 <!-- ============================================================
   src/ui/screens.html  — overlays HTML das cenas Phaser
@@ -305,8 +314,6 @@
         <div style="display:flex;flex-direction:column;gap:8px;">
           <button class="btn-wood green" id="pauseBtnResume">&#9654; CONTINUAR</button>
           <button class="btn-wood" id="pauseBtnRestart">&#8635; REINICIAR</button>
-          <button class="btn-wood" id="pauseBtnConfig">&#9881; CONFIGURAÇÕES</button>
-          <div class="wood-sep"></div>
           <button class="btn-wood small ghost" id="pauseBtnMenu">&#8592; MENU</button>
         </div>
       </div>
@@ -1037,305 +1044,6 @@ function drawMonkeyUI(ct, pose, hx, hy, bx, by) {
 }
 
 // ============================================================
-// src/bg/JungleBgEngine.js  — versão otimizada para performance
-// Técnicas: createLinearGradient para céu, ImageData para pixels
-// individuais (estrelas/lua/sol), fillRect largos para selva.
-// ============================================================
-const JungleBgEngine = (() => {
-  function hexRGB(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
-  function lerpRGB(a,b,t){return[Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)];}
-  function lerpC(a,b,t){return`rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;}
-  function toHex(r,g,b){return'#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1);}
-
-  // ── Paleta selva ────────────────────────────────────────────────────
-  const J={d1:hexRGB('#040c04'),d3:hexRGB('#0e2008'),d4:hexRGB('#122a0a'),d5:hexRGB('#1a3a10'),d6:hexRGB('#244e18')};
-
-  // ── Keyframes do céu — apenas topo e fundo por momento do dia ───────
-  // Cada keyframe tem {t, top, bot} — o gradiente é gerado via canvas gradient.
-  // Momentos extras têm cores intermediárias como stops adicionais.
-  const SKY_KEYS = [
-    { t:0.00, stops:[[0,'#020816'],[0.5,'#0c1230'],[1,'#0e1a06']] },
-    { t:0.18, stops:[[0,'#04081a'],[0.5,'#202868'],[1,'#1a1a3a']] },
-    { t:0.25, stops:[[0,'#08091a'],[0.35,'#3a2040'],[0.7,'#c07848'],[1,'#e4b828']] },
-    { t:0.35, stops:[[0,'#103060'],[0.5,'#4e8ec4'],[1,'#b4def2']] },
-    { t:0.50, stops:[[0,'#1840a0'],[0.5,'#5e9cf0'],[1,'#c4defd']] },
-    { t:0.65, stops:[[0,'#1840a0'],[0.5,'#5c9cd4'],[1,'#badcf8']] },
-    { t:0.75, stops:[[0,'#08060e'],[0.35,'#6e3050'],[0.7,'#d87c20'],[1,'#f0b408']] },
-    { t:0.85, stops:[[0,'#030410'],[0.5,'#151c40'],[1,'#2d3459']] },
-    { t:1.00, stops:[[0,'#020816'],[0.5,'#0c1230'],[1,'#0e1a06']] },
-  ];
-
-  // Interpola entre dois conjuntos de stops e retorna array de stops mesclados
-  function getSkyStops(t){
-    let k0=SKY_KEYS[0],k1=SKY_KEYS[SKY_KEYS.length-1];
-    for(let i=0;i<SKY_KEYS.length-1;i++){if(t>=SKY_KEYS[i].t&&t<=SKY_KEYS[i+1].t){k0=SKY_KEYS[i];k1=SKY_KEYS[i+1];break;}}
-    const frac=k0.t===k1.t?0:(t-k0.t)/(k1.t-k0.t);
-    const sm=frac*frac*(3-2*frac);
-    // Usa os stops do keyframe mais próximo; interpola as cores de topo e fundo
-    const aTop=hexRGB(k0.stops[0][1]), bTop=hexRGB(k1.stops[0][1]);
-    const aBot=hexRGB(k0.stops[k0.stops.length-1][1]), bBot=hexRGB(k1.stops[k1.stops.length-1][1]);
-    const top=lerpC(aTop,bTop,sm);
-    const bot=lerpC(aBot,bBot,sm);
-    // Para stops intermediários: pega os do keyframe dominante e interpola a cor
-    const mid=[];
-    const dom=sm<0.5?k0:k1;
-    for(let i=1;i<dom.stops.length-1;i++){
-      const pos=dom.stops[i][0];
-      const ca=hexRGB(k0.stops[Math.min(i,k0.stops.length-2)][1]);
-      const cb=hexRGB(k1.stops[Math.min(i,k1.stops.length-2)][1]);
-      mid.push([pos, lerpC(ca,cb,sm)]);
-    }
-    return [[0,top],...mid,[1,bot]];
-  }
-
-  // Parseia string 'rgb(r,g,b)' para array [r,g,b]
-  function parseRGB(s){const m=s.match(/\d+/g);return m?[+m[0],+m[1],+m[2]]:[0,0,0];}
-
-  // ── Estrelas (seeded, posições fixas) ───────────────────────────────
-  function seededRand(s){return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/0xffffffff;};}
-  const STARS=(()=>{const r=seededRand(7);return Array.from({length:60},()=>({x:Math.floor(r()*150),y:Math.floor(r()*100),b:0.4+r()*0.6}));})();
-
-  function getStarAlpha(t){
-    if(t<0.18)return 1;if(t<0.28)return 1-(t-0.18)/0.10;if(t<0.72)return 0;if(t<0.82)return(t-0.72)/0.10;return 1;
-  }
-
-  // ── Sol e Lua — posições ─────────────────────────────────────────────
-  function getCelestial(t,PW,PH){
-    const objs=[];
-    if(t>0.18&&t<0.82){
-      const st=(t-0.18)/0.64;
-      const ang=Math.PI+st*Math.PI;
-      objs.push({type:'sun',x:Math.round(PW*0.5+Math.cos(ang)*PW*0.42),y:Math.round(PH*0.48+Math.sin(ang)*PH*0.38),bri:t<0.3||t>0.7?0.7:1.0});
-    }
-    if(t<0.22||t>0.78){
-      const mt=t>0.78?(t-0.78)/0.44:(t+0.22)/0.44;
-      const ang=Math.PI+mt*Math.PI;
-      objs.push({type:'moon',x:Math.round(PW*0.5+Math.cos(ang)*PW*0.38),y:Math.round(PH*0.46+Math.sin(ang)*PH*0.34)});
-    }
-    return objs;
-  }
-
-  // Sol: usa ImageData para pixels, 1 operação de putImageData
-  function drawSun(id,cx,cy,bri,PW,PH){
-    const data=id.data;
-    const W=PW;
-    const halos=[[14,0.06*bri],[9,0.15*bri],[5,0.3*bri]];
-    halos.forEach(([r,a])=>{
-      const ri=Math.round(255*a),gi=Math.round(210*a),bi=Math.round(80*a);
-      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
-        if(dx*dx+dy*dy<=r*r){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){const idx=(ny*W+nx)*4;data[idx]=Math.min(255,data[idx]+ri);data[idx+1]=Math.min(255,data[idx+1]+gi);data[idx+2]=Math.min(255,data[idx+2]+bi);data[idx+3]=255;}}
-      }
-    });
-    const cols=bri>0.8?[[255,255,255],[255,250,180],[255,252,200]]:[[255,240,200],[255,210,100],[240,180,80]];
-    [2,3,5].forEach((r,i)=>{
-      const [rr,gg,bb]=cols[i];
-      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
-        if(dx*dx+dy*dy<=r*r){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){const idx=(ny*W+nx)*4;data[idx]=rr;data[idx+1]=gg;data[idx+2]=bb;data[idx+3]=255;}}
-      }
-    });
-  }
-
-  // Lua: disco claro + mordida com cor do gradiente do céu interpolada
-  function moonSkyRGB(stops, yNorm) {
-    for (var s = 0; s < stops.length - 1; s++) {
-      var p0 = stops[s][0], c0 = stops[s][1];
-      var p1 = stops[s+1][0], c1 = stops[s+1][1];
-      if (yNorm >= p0 && yNorm <= p1) {
-        var f = (yNorm - p0) / (p1 - p0 || 1);
-        var a = parseRGB(c0), b = parseRGB(c1);
-        return [
-          Math.round(a[0] + (b[0]-a[0])*f),
-          Math.round(a[1] + (b[1]-a[1])*f),
-          Math.round(a[2] + (b[2]-a[2])*f)
-        ];
-      }
-    }
-    return [0, 0, 0];
-  }
-
-  function drawMoon(id, cx, cy, t, PW, PH) {
-    var data = id.data, W = PW, skyH = PH * 0.70;
-    var nx, ny, i, d2, dx, dy;
-    // disco
-    for (dy = -5; dy <= 5; dy++) for (dx = -5; dx <= 5; dx++) {
-      if (dx*dx+dy*dy <= 25) {
-        nx = cx+dx; ny = cy+dy;
-        if (nx >= 0 && ny >= 0 && nx < PW && ny < PH) {
-          i = (ny*W+nx)*4; data[i]=204; data[i+1]=224; data[i+2]=248; data[i+3]=255;
-        }
-      }
-    }
-    // halo suave
-    for (dy = -7; dy <= 7; dy++) for (dx = -7; dx <= 7; dx++) {
-      d2 = dx*dx+dy*dy;
-      if (d2 > 25 && d2 <= 49) {
-        nx = cx+dx; ny = cy+dy;
-        if (nx >= 0 && ny >= 0 && nx < PW && ny < PH) {
-          i = (ny*W+nx)*4;
-          data[i]   = Math.min(255, data[i]   + 20);
-          data[i+1] = Math.min(255, data[i+1] + 25);
-          data[i+2] = Math.min(255, data[i+2] + 30);
-          data[i+3] = 255;
-        }
-      }
-    }
-    // mordida: apaga com cor do céu
-    var stops = getSkyStops(t);
-    var bx = cx+4, by = cy-2;
-    for (dy = -4; dy <= 4; dy++) for (dx = -4; dx <= 4; dx++) {
-      if (dx*dx+dy*dy <= 16) {
-        nx = bx+dx; ny = by+dy;
-        if (nx >= 0 && ny >= 0 && nx < PW && ny < PH) {
-          var yNorm = Math.max(0, Math.min(1, ny / skyH));
-          var rgb = moonSkyRGB(stops, yNorm);
-          var edge = (dx*dx+dy*dy) > 12 ? 0.75 : 1.0;
-          i = (ny*W+nx)*4;
-          data[i]   = Math.round(data[i]   * (1-edge) + rgb[0] * edge);
-          data[i+1] = Math.round(data[i+1] * (1-edge) + rgb[1] * edge);
-          data[i+2] = Math.round(data[i+2] * (1-edge) + rgb[2] * edge);
-          data[i+3] = 255;
-        }
-      }
-    }
-  }
-
-  // ── Selva: fillRect largos por coluna ───────────────────────────────
-  const LAYERS=[
-    {speed:0.04,yBase:0.68,amp:7, freq:0.020,seed:11,col:J.d3,treeH:24,treeW:9, treeN:5},
-    {speed:0.09,yBase:0.72,amp:9, freq:0.026,seed:21,col:J.d4,treeH:30,treeW:11,treeN:6},
-    {speed:0.16,yBase:0.77,amp:11,freq:0.034,seed:31,col:J.d5,treeH:36,treeW:13,treeN:6},
-    {speed:0.28,yBase:0.83,amp:13,freq:0.044,seed:41,col:J.d6,treeH:44,treeW:15,treeN:7},
-  ];
-  const TREE_DATA=LAYERS.map(l=>{const r=seededRand(l.seed+100);return Array.from({length:l.treeN+3},()=>({xFrac:r(),hOff:Math.floor(r()*6)-3,wOff:Math.floor(r()*4)-2}));});
-
-  function getJungleColor(layer,t){
-    const b=layer.col;
-    if(t>0.22&&t<0.32)return lerpRGB(b,[b[0]+18,b[1]+7,b[2]-3],(t-0.22)/0.10);
-    if(t>0.70&&t<0.80)return lerpRGB(b,[b[0]+14,b[1]+5,b[2]-3],(t-0.70)/0.10);
-    return b;
-  }
-
-  function drawLayer(pc,layer,layerIdx,alt,t,PW,PH){
-    const offset=alt*layer.speed;
-    const [cr,cg,cb]=getJungleColor(layer,t);
-    pc.fillStyle=`rgb(${cr},${cg},${cb})`;
-    const baseY=Math.round(PH*layer.yBase);
-    // Terreno: 1 fillRect por coluna (alto e estreito) — sem pixel individual
-    for(let x=0;x<PW;x++){
-      const h1=Math.sin((x+offset)*layer.freq)*layer.amp;
-      const h2=Math.sin((x+offset*0.7+80)*layer.freq*1.8)*layer.amp*0.4;
-      const top=Math.round(baseY-h1-h2);
-      if(top<PH) pc.fillRect(x,top,1,PH-top);
-    }
-    // Árvores: copa como discos, mas usando fillRect por linha horizontal (arcos)
-    TREE_DATA[layerIdx].forEach(td=>{
-      const rawX=td.xFrac*PW-(offset*layer.speed*0.5)%PW;
-      const xi=Math.round(((rawX%PW)+PW)%PW);
-      const h1=Math.sin((xi+offset)*layer.freq)*layer.amp;
-      const h2=Math.sin((xi+offset*0.7+80)*layer.freq*1.8)*layer.amp*0.4;
-      const tbase=Math.round(baseY-h1-h2);
-      const th=layer.treeH+td.hOff, tw=Math.round((layer.treeW+td.wOff)/2);
-      // Tronco — 1 fillRect
-      if(xi>=0&&xi<PW) pc.fillRect(Math.max(0,xi-1),tbase-th+Math.round(th*0.45),Math.min(3,PW-xi+1),Math.round(th*0.55));
-      // Copa: 3 blobs aproximados como elipses horizontais (fillRect por linha)
-      [[0,-th+5,tw],[Math.round(-tw*0.4),-th+12,Math.round(tw*0.7)],[Math.round(tw*0.4),-th+10,Math.round(tw*0.65)]].forEach(([dx,dy,rad])=>{
-        const ccx=xi+dx,ccy=tbase+dy;
-        for(let ddy=-rad;ddy<=rad;ddy++){
-          // Largura do disco nessa linha
-          const half=Math.round(Math.sqrt(Math.max(0,rad*rad-ddy*ddy)));
-          const nx=Math.max(0,ccx-half),ny=ccy+ddy;
-          if(ny>=0&&ny<PH&&nx<PW) pc.fillRect(nx,ny,Math.min(half*2,PW-nx),1);
-        }
-      });
-    });
-  }
-
-  // Névoa: 1 gradiente linear, não pixel a pixel
-  function drawMist(pc,t,PW,PH){
-    const mistY=Math.round(PH*0.72);
-    const alpha=t<0.18||t>0.82?0.08:t<0.28||t>0.72?0.16:0.12;
-    let mr,mg,mb;
-    if(t<0.20||t>0.80){mr=20;mg=40;mb=20;}
-    else if(t<0.30){const f=(t-0.20)/0.10;mr=Math.round(20+f*180);mg=Math.round(40+f*140);mb=Math.round(20+f*120);}
-    else if(t<0.70){mr=180;mg=220;mb=180;}
-    else{const f=(t-0.70)/0.10;mr=Math.round(180+f*20);mg=Math.round(220-f*60);mb=Math.round(180-f*60);}
-    const gr=pc.createLinearGradient(0,mistY,0,mistY+10);
-    gr.addColorStop(0,`rgba(${mr},${mg},${mb},${alpha})`);
-    gr.addColorStop(1,`rgba(${mr},${mg},${mb},0)`);
-    pc.fillStyle=gr;
-    pc.fillRect(0,mistY,PW,10);
-  }
-
-  // ── Render principal ────────────────────────────────────────────────
-  function render(pc,PW,PH,alt,t){
-    // 1. Céu: createLinearGradient — 1 único fillRect cobre tudo
-    const skyH=Math.round(PH*0.70);
-    const stops=getSkyStops(t);
-    const gr=pc.createLinearGradient(0,0,0,skyH);
-    stops.forEach(([pos,col])=>gr.addColorStop(pos,col));
-    pc.fillStyle=gr; pc.fillRect(0,0,PW,skyH);
-    // Solo
-    pc.fillStyle=`rgb(${J.d1[0]},${J.d1[1]},${J.d1[2]})`; pc.fillRect(0,skyH,PW,PH-skyH);
-
-    // 2. Estrelas + Sol/Lua via ImageData (acesso direto ao buffer)
-    const id=pc.getImageData(0,0,PW,PH);
-    const starA=getStarAlpha(t);
-    if(starA>0.01){
-      STARS.forEach(s=>{
-        const a=Math.round(s.b*starA*255);
-        const idx=(s.y*PW+s.x)*4;
-        if(idx>=0&&idx<id.data.length-3){id.data[idx]=Math.min(255,180+a/5);id.data[idx+1]=Math.min(255,200+a/5);id.data[idx+2]=255;id.data[idx+3]=a;}
-      });
-    }
-    const celestial=getCelestial(t,PW,PH);
-    celestial.filter(o=>o.type==='moon').forEach(o=>drawMoon(id,o.x,o.y,t,PW,PH));
-    celestial.filter(o=>o.type==='sun').forEach(o=>drawSun(id,o.x,o.y,o.bri,PW,PH));
-    pc.putImageData(id,0,0);
-
-    // 3. Selva (fillRect por coluna/linha — sem pixel individual)
-    LAYERS.forEach((layer,i)=>drawLayer(pc,layer,i,alt,t,PW,PH));
-
-    // 4. Névoa (1 gradiente)
-    drawMist(pc,t,PW,PH);
-  }
-
-  // ── API pública ─────────────────────────────────────────────────────
-  function createForCanvas(displayCanvas,{cycleMs=120000,startT=0,scale=2}={}){
-    const DW=displayCanvas.width,DH=displayCanvas.height;
-    const PW=Math.ceil(DW/scale),PH=Math.ceil(DH/scale);
-    displayCanvas.style.imageRendering='pixelated';
-    const dc=displayCanvas.getContext('2d'); dc.imageSmoothingEnabled=false;
-    const offCv=document.createElement('canvas'); offCv.width=PW; offCv.height=PH;
-    const pc=offCv.getContext('2d'); pc.imageSmoothingEnabled=false;
-    let timeVal=startT,altitude=0,running=true,lastTS=null,rafId=null;
-    function frame(ts){
-      if(!running)return; rafId=requestAnimationFrame(frame);
-      if(lastTS===null)lastTS=ts;
-      const dt=Math.min((ts-lastTS)/1000,0.1); lastTS=ts;
-      timeVal=(timeVal+dt/(cycleMs/1000))%1;
-      render(pc,PW,PH,altitude,timeVal);
-      dc.clearRect(0,0,DW,DH); dc.drawImage(offCv,0,0,PW,PH,0,0,DW,DH);
-    }
-    requestAnimationFrame(frame);
-    return{setAltitude(m){altitude=m;},setTime(t){timeVal=t;},stop(){running=false;if(rafId){cancelAnimationFrame(rafId);rafId=null;}},start(){if(!running){running=true;lastTS=null;requestAnimationFrame(frame);}}};
-  }
-
-  function renderStatic(canvas,t=0,alt=0,scale=2){
-    const DW=canvas.width,DH=canvas.height,PW=Math.ceil(DW/scale),PH=Math.ceil(DH/scale);
-    const offCv=document.createElement('canvas'); offCv.width=PW; offCv.height=PH;
-    const pc=offCv.getContext('2d'); pc.imageSmoothingEnabled=false;
-    render(pc,PW,PH,alt,t);
-    const dc=canvas.getContext('2d'); dc.imageSmoothingEnabled=false;
-    dc.drawImage(offCv,0,0,PW,PH,0,0,DW,DH);
-  }
-
-  return{createForCanvas,renderStatic,render,getSkyStops};
-})();
-
-// Registro global de instâncias de engine para os overlays
-const _bgEngines = {};
-
-// ============================================================
 // src/ui/manager.js
 // Gerencia overlays HTML e lógica de UI (conquistas, config, stats)
 // ============================================================
@@ -1433,8 +1141,6 @@ const UI = {
     if (pResume) pResume.textContent = t('pause.resume');
     const pRestart = document.getElementById('pauseBtnRestart');
     if (pRestart) pRestart.textContent = t('pause.restart');
-    const pCfg = document.getElementById('pauseBtnConfig');
-    if (pCfg) pCfg.textContent = t('pause.settings');
     const pMenu = document.getElementById('pauseBtnMenu');
     if (pMenu) pMenu.textContent = t('pause.menu');
 
@@ -1643,15 +1349,10 @@ const UI = {
 
   // ── Inicialização dos overlays ─────────────────────────────────────
   init() {
-    // Fundos animados — substitui drawUIBg estático por engine procedural
-    ['bgCanvas','bgCanvas2','bgCanvas4','bgCanvas5','bgCanvas6','bgCanvas7'].forEach((id, idx) => {
+    // Fundos estáticos dos overlays
+    ['bgCanvas','bgCanvas2','bgCanvas4','bgCanvas5','bgCanvas6','bgCanvas7'].forEach(id => {
       const cv = document.getElementById(id);
-      if (!cv) return;
-      // Para o menu (bgCanvas) o ciclo é contínuo; os demais ficam num horário fixo
-      // que avança apenas enquanto o overlay está visível.
-      const startT = [0, 0.05, 0.25, 0.50, 0.75, 0.85][idx] || 0;
-      if (_bgEngines[id]) _bgEngines[id].stop();
-      _bgEngines[id] = JungleBgEngine.createForCanvas(cv, { cycleMs: 120000, startT, scale: 2 });
+      if (cv) drawUIBg(cv);
     });
 
     // Logo
@@ -1806,7 +1507,6 @@ const UI = {
     // Aplica idioma salvo a toda a UI
     this.applyLang();
 
-    // Vaga-lumes removidos — o fundo agora é renderizado dinamicamente pela JungleBgEngine
   },
 
   _drawStatIcons() {
@@ -2363,7 +2063,9 @@ class GameScene extends Phaser.Scene {
     // Lê parâmetros de dificuldade do GameState
     const dp = GameState.diffParams();
 
-    // ── Fundo: gerenciado por bgCanvasGame (canvas HTML independente) ───
+    // ── Fundo: cor sólida verde escura ──────────────────────────────────
+    this.add.rectangle(GAME_W / 2, WORLD_H / 2, GAME_W, WORLD_H, 0x0e2008)
+      .setScrollFactor(1).setDepth(0);
 
     const ground = this.add.rectangle(GAME_W/2, WORLD_H - 6, GAME_W, 12, 0x3d6b30, 0);
     this.physics.add.existing(ground, true);
@@ -2520,10 +2222,6 @@ class GameScene extends Phaser.Scene {
       this.scene.resume();   // despausa antes de trocar de cena
       this.scene.start('MenuScene');
     };
-    document.getElementById('pauseBtnConfig').onclick = () => {
-      UI._configOrigin = 'pause';    // ao voltar, retorna para o pause
-      UI.show('config');
-    };
   }
 
   // ─── Update ──────────────────────────────────────────────────────────
@@ -2559,8 +2257,6 @@ class GameScene extends Phaser.Scene {
 
     const altM = Math.max(0, Math.floor((this.startY - this.player.y) / 40));
     if (altM > this.maxHeight) this.maxHeight = altM;
-    // Passa altitude para o motor de fundo (loop independente)
-    if (window._gameBgState) window._gameBgState.altitude = altM;
 
     if (this.graceFrames > 0) { this.graceFrames--; }
     else if (this.player.y > this.highestCamY + GAME_H + 40) {
@@ -3615,53 +3311,6 @@ phaserGame.events.on('ready', () => {
   });
 
   UI.init();
-
-  // ── Fundo do jogo: canvas HTML independente atrás do Phaser ───────────
-  // Roda no seu próprio requestAnimationFrame — completamente desacoplado
-  // da física e do loop do Phaser, sem impacto na velocidade do jogo.
-  const bgGameCanvas = document.getElementById('bgCanvasGame');
-  if (bgGameCanvas) {
-    // Objeto compartilhado — a GameScene escreve altitude aqui a cada update
-    window._gameBgState = { altitude: 0 };
-
-    const bgEng = JungleBgEngine.createForCanvas(bgGameCanvas, {
-      cycleMs: 600000,  // 10 minutos de jogo = ciclo completo
-      startT:  0,
-      scale:   2,
-    });
-
-    // Sobrescreve o getter de altitude da engine para ler o estado do jogo
-    // A engine já tem seu próprio RAF; apenas injetamos a altitude no frame certo.
-    // Fazemos isso interceptando o loop com um wrapper fino.
-    bgEng.stop();
-
-    const SCALE = 2;
-    const PW = Math.ceil(GAME_W / SCALE);
-    const PH = Math.ceil(GAME_H / SCALE);
-    const offCv = document.createElement('canvas');
-    offCv.width = PW; offCv.height = PH;
-    const pc = offCv.getContext('2d');
-    pc.imageSmoothingEnabled = false;
-    const dc = bgGameCanvas.getContext('2d');
-    dc.imageSmoothingEnabled = false;
-
-    let bgTime = 0;
-    const BG_CYCLE_S = 600;
-    let lastBgTS = null;
-
-    function bgGameLoop(ts) {
-      requestAnimationFrame(bgGameLoop);
-      if (lastBgTS === null) { lastBgTS = ts; }
-      const dt = Math.min((ts - lastBgTS) / 1000, 0.05);
-      lastBgTS = ts;
-      bgTime = (bgTime + dt / BG_CYCLE_S) % 1;
-      const alt = (window._gameBgState && window._gameBgState.altitude) || 0;
-      JungleBgEngine.render(pc, PW, PH, alt, bgTime);
-      dc.clearRect(0, 0, GAME_W, GAME_H);
-      dc.drawImage(offCv, 0, 0, PW, PH, 0, 0, GAME_W, GAME_H);
-    }
-    requestAnimationFrame(bgGameLoop);
-  }
 });
 </script>
 </body>
