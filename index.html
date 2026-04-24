@@ -31,9 +31,11 @@
       width: 360px;
       height: 640px;
       margin: 0 auto;
-      /* Escala proporcional para qualquer tela */
       transform-origin: top center;
     }
+    /* Canvas do Phaser (filho direto do container) fica acima do bgCanvasGame */
+    #game-container > canvas { position: absolute; top:0; left:0; z-index: 1; }
+    #bgCanvasGame { position: absolute; top:0; left:0; z-index: 0; }
     canvas { display: block; image-rendering: pixelated; }
   </style>
 
@@ -181,7 +183,11 @@
   </style>
 </head>
 <body>
-<div id="game-container"></div>
+<div id="game-container">
+  <!-- Fundo animado da selva — fica atrás do canvas Phaser (z-index:0) -->
+  <canvas id="bgCanvasGame" width="360" height="640"
+    style="position:absolute;top:0;left:0;z-index:0;image-rendering:pixelated;"></canvas>
+</div>
 
 <!-- ============================================================
   src/ui/screens.html  — overlays HTML das cenas Phaser
@@ -517,7 +523,7 @@
 // ============================================================
 const GAME_W  = 360;
 const GAME_H  = 640;
-const WORLD_H = 9_999_999;
+const WORLD_H = 9999999;
 
 // ============================================================
 // src/config/gamestate.js
@@ -1031,276 +1037,291 @@ function drawMonkeyUI(ct, pose, hx, hy, bx, by) {
 }
 
 // ============================================================
-// src/bg/JungleBgEngine.js
-// Motor procedural de plano de fundo — pixel art, ciclo dia/noite
-// Usado pelos overlays HTML (canvas 2d) e pela GameScene (via callback)
+// src/bg/JungleBgEngine.js  — versão otimizada para performance
+// Técnicas: createLinearGradient para céu, ImageData para pixels
+// individuais (estrelas/lua/sol), fillRect largos para selva.
 // ============================================================
 const JungleBgEngine = (() => {
-  // ── Helpers ──────────────────────────────────────────────────────────
-  function hexRGB(hex){ const n=parseInt(hex.slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255]; }
-  function lerpRGB(a,b,t){ return [Math.round(a[0]+(b[0]-a[0])*t), Math.round(a[1]+(b[1]-a[1])*t), Math.round(a[2]+(b[2]-a[2])*t)]; }
+  function hexRGB(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+  function lerpRGB(a,b,t){return[Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)];}
+  function lerpC(a,b,t){return`rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;}
+  function toHex(r,g,b){return'#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1);}
 
-  // ── Paleta selva ─────────────────────────────────────────────────────
-  const J = {
-    d1:hexRGB('#040c04'),d2:hexRGB('#081408'),d3:hexRGB('#0e2008'),d4:hexRGB('#122a0a'),
-    d5:hexRGB('#1a3a10'),d6:hexRGB('#244e18'),d7:hexRGB('#2d6018'),d8:hexRGB('#3a7020'),
-    hi:hexRGB('#4caf50'),leaf:hexRGB('#a8d54f'),
-  };
+  // ── Paleta selva ────────────────────────────────────────────────────
+  const J={d1:hexRGB('#040c04'),d3:hexRGB('#0e2008'),d4:hexRGB('#122a0a'),d5:hexRGB('#1a3a10'),d6:hexRGB('#244e18')};
 
-  // ── Keyframes do céu (32 faixas) ─────────────────────────────────────
+  // ── Keyframes do céu — apenas topo e fundo por momento do dia ───────
+  // Cada keyframe tem {t, top, bot} — o gradiente é gerado via canvas gradient.
+  // Momentos extras têm cores intermediárias como stops adicionais.
   const SKY_KEYS = [
-    { t:0.00, bands:['#020510','#030612','#030715','#040819','#05091b','#060a1e','#070b21','#080d24','#090e26','#0a1028','#0b112a','#0c122c','#0d132e','#0e1430','#0f1532','#101634','#111736','#121838','#13193a','#141a3c','#151b3e','#161c40','#171d42','#181e44','#191f46','#1a2048','#1a2149','#1b224a','#1b234b','#1c234c','#1c244d','#1d244e'] },
-    { t:0.18, bands:['#030716','#040818','#050a1e','#060b22','#080d28','#0a0f2e','#0c1134','#0e1438','#10173e','#121a44','#151d4a','#1a2050','#1d2454','#20275c','#232a60','#262e64','#29316a','#2c346c','#2e3670','#323a72','#343c74','#383f76','#3a4177','#3c4478','#3e4678','#404878','#414978','#424a76','#434b75','#444c74','#454d73','#464e72'] },
-    { t:0.25, bands:['#07091a','#08091a','#0c0b1e','#0e0d22','#13102a','#18122e','#1e1535','#26183a','#2e1b3d','#382040','#422545','#4c2a46','#572f47','#62344a','#6d3a4c','#78404e','#82464f','#8c4c50','#965250','#9e5850','#a85f50','#b0664e','#b86e4c','#c07848','#c88044','#cc8840','#d0903c','#d49838','#d8a034','#dca830','#e0b02c','#e4b828'] },
-    { t:0.35, bands:['#0e2c5a','#103060','#123468','#164080','#1a4890','#1e5098','#2358a4','#2860a8','#2e68ae','#3472b4','#3a78b8','#4080bc','#4787c0','#4e8ec4','#5495c8','#5a9ccc','#60a3d0','#66aad4','#6cb0d7','#72b4da','#78b9dd','#80bce0','#86c1e2','#8cc4e4','#91c8e6','#96cce8','#9acfea','#a0d2ec','#a5d5ee','#aad8ef','#afdbf1','#b4def2'] },
-    { t:0.50, bands:['#153898','#1840a0','#1b48a8','#2050b8','#2458c2','#2c62cc','#326ad4','#3874da','#3e7cde','#4484e4','#4a8ae8','#5090ec','#5796ee','#5e9cf0','#64a2f2','#6ca8f4','#71adf5','#78b2f6','#7db7f7','#84bcf8','#89c0f9','#90c4fa','#95c7fa','#9ccafa','#a0cdfb','#a6d0fb','#aad3fb','#b0d6fc','#b4d9fc','#badafc','#bfdcfc','#c4defd'] },
-    { t:0.65, bands:['#153898','#1840a0','#1c48a8','#2250b0','#2758b8','#2c60bc','#3168c0','#3870c4','#3e77c8','#4480cc','#4a87cf','#508ed0','#5695d2','#5c9cd4','#62a2d6','#68a8d8','#6daedb','#74b0dc','#79b5de','#80b8e0','#85bde2','#8cc0e4','#91c4e6','#96c8e8','#9acbeb','#a0ceed','#a5d1ef','#aad4f0','#aed7f2','#b2d8f4','#b6dbf6','#badcf8'] },
-    { t:0.75, bands:['#07050d','#08060e','#0d0814','#120a1a','#180e22','#1e1028','#261532','#2e1838','#371d3e','#422044','#4e2447','#58284c','#62294e','#6e3050','#783451','#843852','#8e3d52','#9a4050','#a24450','#ae4e48','#b75442','#c05c3c','#c86436','#ce6c2e','#d47428','#d87c20','#dc8418','#e09014','#e49a10','#e8a20c','#eca80a','#f0b408'] },
-    { t:0.85, bands:['#02030e','#030410','#040614','#060818','#07091c','#090c20','#0a0e24','#0c1028','#0d1229','#0f1430','#101633','#121838','#131a3a','#151c40','#161d42','#181e46','#191f48','#1b214c','#1c224e','#1e244e','#1f2550','#212750','#222852','#242a52','#252b53','#272d54','#282e55','#293056','#2a3157','#2b3258','#2c3358','#2d3459'] },
-    { t:1.00, bands:['#020510','#030612','#030715','#040819','#05091b','#060a1e','#070b21','#080d24','#090e26','#0a1028','#0b112a','#0c122c','#0d132e','#0e1430','#0f1532','#101634','#111736','#121838','#13193a','#141a3c','#151b3e','#161c40','#171d42','#181e44','#191f46','#1a2048','#1a2149','#1b224a','#1b234b','#1c234c','#1c244d','#1d244e'] },
+    { t:0.00, stops:[[0,'#020816'],[0.5,'#0c1230'],[1,'#0e1a06']] },
+    { t:0.18, stops:[[0,'#04081a'],[0.5,'#202868'],[1,'#1a1a3a']] },
+    { t:0.25, stops:[[0,'#08091a'],[0.35,'#3a2040'],[0.7,'#c07848'],[1,'#e4b828']] },
+    { t:0.35, stops:[[0,'#103060'],[0.5,'#4e8ec4'],[1,'#b4def2']] },
+    { t:0.50, stops:[[0,'#1840a0'],[0.5,'#5e9cf0'],[1,'#c4defd']] },
+    { t:0.65, stops:[[0,'#1840a0'],[0.5,'#5c9cd4'],[1,'#badcf8']] },
+    { t:0.75, stops:[[0,'#08060e'],[0.35,'#6e3050'],[0.7,'#d87c20'],[1,'#f0b408']] },
+    { t:0.85, stops:[[0,'#030410'],[0.5,'#151c40'],[1,'#2d3459']] },
+    { t:1.00, stops:[[0,'#020816'],[0.5,'#0c1230'],[1,'#0e1a06']] },
   ];
 
-  function getSkyBands(t){
+  // Interpola entre dois conjuntos de stops e retorna array de stops mesclados
+  function getSkyStops(t){
     let k0=SKY_KEYS[0],k1=SKY_KEYS[SKY_KEYS.length-1];
     for(let i=0;i<SKY_KEYS.length-1;i++){if(t>=SKY_KEYS[i].t&&t<=SKY_KEYS[i+1].t){k0=SKY_KEYS[i];k1=SKY_KEYS[i+1];break;}}
     const frac=k0.t===k1.t?0:(t-k0.t)/(k1.t-k0.t);
     const sm=frac*frac*(3-2*frac);
-    return k0.bands.map((c,i)=>{const a=hexRGB(c),b=hexRGB(k1.bands[i]||c);return lerpRGB(a,b,sm);});
+    // Usa os stops do keyframe mais próximo; interpola as cores de topo e fundo
+    const aTop=hexRGB(k0.stops[0][1]), bTop=hexRGB(k1.stops[0][1]);
+    const aBot=hexRGB(k0.stops[k0.stops.length-1][1]), bBot=hexRGB(k1.stops[k1.stops.length-1][1]);
+    const top=lerpC(aTop,bTop,sm);
+    const bot=lerpC(aBot,bBot,sm);
+    // Para stops intermediários: pega os do keyframe dominante e interpola a cor
+    const mid=[];
+    const dom=sm<0.5?k0:k1;
+    for(let i=1;i<dom.stops.length-1;i++){
+      const pos=dom.stops[i][0];
+      const ca=hexRGB(k0.stops[Math.min(i,k0.stops.length-2)][1]);
+      const cb=hexRGB(k1.stops[Math.min(i,k1.stops.length-2)][1]);
+      mid.push([pos, lerpC(ca,cb,sm)]);
+    }
+    return [[0,top],...mid,[1,bot]];
   }
 
-  // ── Estrelas (seeded) ─────────────────────────────────────────────────
-  function seededRand(seed){let s=seed;return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/0xffffffff;};}
-  const STARS=(()=>{const r=seededRand(7);return Array.from({length:80},()=>({x:Math.floor(r()*150),y:Math.floor(r()*240*0.62),b:0.3+r()*0.7}));})();
+  // Parseia string 'rgb(r,g,b)' para array [r,g,b]
+  function parseRGB(s){const m=s.match(/\d+/g);return m?[+m[0],+m[1],+m[2]]:[0,0,0];}
+
+  // ── Estrelas (seeded, posições fixas) ───────────────────────────────
+  function seededRand(s){return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/0xffffffff;};}
+  const STARS=(()=>{const r=seededRand(7);return Array.from({length:60},()=>({x:Math.floor(r()*150),y:Math.floor(r()*100),b:0.4+r()*0.6}));})();
 
   function getStarAlpha(t){
-    if(t<0.18) return 1; if(t<0.28) return 1-(t-0.18)/0.10;
-    if(t<0.72) return 0; if(t<0.82) return (t-0.72)/0.10; return 1;
+    if(t<0.18)return 1;if(t<0.28)return 1-(t-0.18)/0.10;if(t<0.72)return 0;if(t<0.82)return(t-0.72)/0.10;return 1;
   }
 
-  // ── Sol / Lua ─────────────────────────────────────────────────────────
+  // ── Sol e Lua — posições ─────────────────────────────────────────────
   function getCelestial(t,PW,PH){
     const objs=[];
     if(t>0.18&&t<0.82){
-      const st=(t-0.18)/(0.82-0.18);
+      const st=(t-0.18)/0.64;
       const ang=Math.PI+st*Math.PI;
-      const cx=Math.round(PW*0.5+Math.cos(ang)*PW*0.42);
-      const cy=Math.round(PH*0.48+Math.sin(ang)*PH*0.38);
-      const bri=t<0.3||t>0.7?0.7:1.0;
-      objs.push({type:'sun',x:cx,y:cy,bri});
+      objs.push({type:'sun',x:Math.round(PW*0.5+Math.cos(ang)*PW*0.42),y:Math.round(PH*0.48+Math.sin(ang)*PH*0.38),bri:t<0.3||t>0.7?0.7:1.0});
     }
     if(t<0.22||t>0.78){
       const mt=t>0.78?(t-0.78)/0.44:(t+0.22)/0.44;
       const ang=Math.PI+mt*Math.PI;
-      const cx=Math.round(PW*0.5+Math.cos(ang)*PW*0.38);
-      const cy=Math.round(PH*0.46+Math.sin(ang)*PH*0.34);
-      objs.push({type:'moon',x:cx,y:cy});
+      objs.push({type:'moon',x:Math.round(PW*0.5+Math.cos(ang)*PW*0.38),y:Math.round(PH*0.46+Math.sin(ang)*PH*0.34)});
     }
     return objs;
   }
 
-  function drawSun(pc,cx,cy,bri,PW,PH){
-    const haloSizes=[16,12,9,6],haloAlpha=[0.08,0.14,0.22,0.36];
-    haloSizes.forEach((r,i)=>{
-      const a=haloAlpha[i]*bri;
-      const col=[Math.round(255*a),Math.round(220*a),Math.round(100*a)];
-      for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
-        if(dx*dx+dy*dy<=r*r){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){pc.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},${a})`;pc.fillRect(nx,ny,1,1);}}
+  // Sol: usa ImageData para pixels, 1 operação de putImageData
+  function drawSun(id,cx,cy,bri,PW,PH){
+    const data=id.data;
+    const W=PW;
+    const halos=[[14,0.06*bri],[9,0.15*bri],[5,0.3*bri]];
+    halos.forEach(([r,a])=>{
+      const ri=Math.round(255*a),gi=Math.round(210*a),bi=Math.round(80*a);
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+        if(dx*dx+dy*dy<=r*r){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){const idx=(ny*W+nx)*4;data[idx]=Math.min(255,data[idx]+ri);data[idx+1]=Math.min(255,data[idx+1]+gi);data[idx+2]=Math.min(255,data[idx+2]+bi);data[idx+3]=255;}}
       }
     });
-    const disc=bri>0.8?[[255,252,200],[255,250,180],[255,255,255]]:[[240,180,80],[255,210,100],[255,240,200]];
-    [5,3,2].forEach((r,i)=>{
-      const [rr,gg,bb]=disc[i];
-      for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
-        if(dx*dx+dy*dy<=r*r){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){pc.fillStyle=`rgb(${rr},${gg},${bb})`;pc.fillRect(nx,ny,1,1);}}
+    const cols=bri>0.8?[[255,255,255],[255,250,180],[255,252,200]]:[[255,240,200],[255,210,100],[240,180,80]];
+    [2,3,5].forEach((r,i)=>{
+      const [rr,gg,bb]=cols[i];
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+        if(dx*dx+dy*dy<=r*r){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){const idx=(ny*W+nx)*4;data[idx]=rr;data[idx+1]=gg;data[idx+2]=bb;data[idx+3]=255;}}
+      }
     });
   }
 
-  function drawMoon(pc,cx,cy,t,PW,PH){
-    for(let dy=-5;dy<=5;dy++) for(let dx=-5;dx<=5;dx++)
-      if(dx*dx+dy*dy<=25){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){pc.fillStyle='rgb(204,224,248)';pc.fillRect(nx,ny,1,1);}}
-    for(let dy=-7;dy<=7;dy++) for(let dx=-7;dx<=7;dx++){
-      const d2=dx*dx+dy*dy;
-      if(d2>25&&d2<=49){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){pc.fillStyle='rgba(180,210,255,0.12)';pc.fillRect(nx,ny,1,1);}}
+  // Lua: disco claro + mordida com cor do gradiente do céu interpolada
+  function moonSkyRGB(stops, yNorm) {
+    for (var s = 0; s < stops.length - 1; s++) {
+      var p0 = stops[s][0], c0 = stops[s][1];
+      var p1 = stops[s+1][0], c1 = stops[s+1][1];
+      if (yNorm >= p0 && yNorm <= p1) {
+        var f = (yNorm - p0) / (p1 - p0 || 1);
+        var a = parseRGB(c0), b = parseRGB(c1);
+        return [
+          Math.round(a[0] + (b[0]-a[0])*f),
+          Math.round(a[1] + (b[1]-a[1])*f),
+          Math.round(a[2] + (b[2]-a[2])*f)
+        ];
+      }
     }
-    const bands=getSkyBands(t);
-    const skyH=Math.ceil(PH*0.70);
-    const bx=cx+4,by=cy-2;
-    for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){
-      if(dx*dx+dy*dy<=16){
-        const nx=bx+dx,ny=by+dy;
-        if(nx>=0&&ny>=0&&nx<PW&&ny<PH){
-          const bandIdx=Math.min(bands.length-1,Math.floor((ny/skyH)*bands.length));
-          const [sr,sg,sb]=bands[Math.max(0,bandIdx)];
-          const edge=(dx*dx+dy*dy)>12?0.7:1.0;
-          pc.fillStyle=`rgba(${sr},${sg},${sb},${edge})`;
-          pc.fillRect(nx,ny,1,1);
+    return [0, 0, 0];
+  }
+
+  function drawMoon(id, cx, cy, t, PW, PH) {
+    var data = id.data, W = PW, skyH = PH * 0.70;
+    var nx, ny, i, d2, dx, dy;
+    // disco
+    for (dy = -5; dy <= 5; dy++) for (dx = -5; dx <= 5; dx++) {
+      if (dx*dx+dy*dy <= 25) {
+        nx = cx+dx; ny = cy+dy;
+        if (nx >= 0 && ny >= 0 && nx < PW && ny < PH) {
+          i = (ny*W+nx)*4; data[i]=204; data[i+1]=224; data[i+2]=248; data[i+3]=255;
+        }
+      }
+    }
+    // halo suave
+    for (dy = -7; dy <= 7; dy++) for (dx = -7; dx <= 7; dx++) {
+      d2 = dx*dx+dy*dy;
+      if (d2 > 25 && d2 <= 49) {
+        nx = cx+dx; ny = cy+dy;
+        if (nx >= 0 && ny >= 0 && nx < PW && ny < PH) {
+          i = (ny*W+nx)*4;
+          data[i]   = Math.min(255, data[i]   + 20);
+          data[i+1] = Math.min(255, data[i+1] + 25);
+          data[i+2] = Math.min(255, data[i+2] + 30);
+          data[i+3] = 255;
+        }
+      }
+    }
+    // mordida: apaga com cor do céu
+    var stops = getSkyStops(t);
+    var bx = cx+4, by = cy-2;
+    for (dy = -4; dy <= 4; dy++) for (dx = -4; dx <= 4; dx++) {
+      if (dx*dx+dy*dy <= 16) {
+        nx = bx+dx; ny = by+dy;
+        if (nx >= 0 && ny >= 0 && nx < PW && ny < PH) {
+          var yNorm = Math.max(0, Math.min(1, ny / skyH));
+          var rgb = moonSkyRGB(stops, yNorm);
+          var edge = (dx*dx+dy*dy) > 12 ? 0.75 : 1.0;
+          i = (ny*W+nx)*4;
+          data[i]   = Math.round(data[i]   * (1-edge) + rgb[0] * edge);
+          data[i+1] = Math.round(data[i+1] * (1-edge) + rgb[1] * edge);
+          data[i+2] = Math.round(data[i+2] * (1-edge) + rgb[2] * edge);
+          data[i+3] = 255;
         }
       }
     }
   }
 
-  // ── Camadas de selva ──────────────────────────────────────────────────
+  // ── Selva: fillRect largos por coluna ───────────────────────────────
   const LAYERS=[
-    {speed:0.04,yBase:0.68,amp:7, freq:0.020,seed:11,col:J.d3,treeH:28,treeW:10,treeN:5},
-    {speed:0.09,yBase:0.72,amp:9, freq:0.026,seed:21,col:J.d4,treeH:34,treeW:12,treeN:6},
-    {speed:0.16,yBase:0.77,amp:11,freq:0.034,seed:31,col:J.d5,treeH:40,treeW:14,treeN:7},
-    {speed:0.28,yBase:0.83,amp:13,freq:0.044,seed:41,col:J.d6,treeH:48,treeW:16,treeN:8},
+    {speed:0.04,yBase:0.68,amp:7, freq:0.020,seed:11,col:J.d3,treeH:24,treeW:9, treeN:5},
+    {speed:0.09,yBase:0.72,amp:9, freq:0.026,seed:21,col:J.d4,treeH:30,treeW:11,treeN:6},
+    {speed:0.16,yBase:0.77,amp:11,freq:0.034,seed:31,col:J.d5,treeH:36,treeW:13,treeN:6},
+    {speed:0.28,yBase:0.83,amp:13,freq:0.044,seed:41,col:J.d6,treeH:44,treeW:15,treeN:7},
   ];
-  const TREE_DATA=LAYERS.map(layer=>{
-    const r=seededRand(layer.seed+100);
-    return Array.from({length:layer.treeN+4},()=>({xFrac:r(),hOff:Math.floor(r()*8)-4,wOff:Math.floor(r()*6)-3}));
-  });
+  const TREE_DATA=LAYERS.map(l=>{const r=seededRand(l.seed+100);return Array.from({length:l.treeN+3},()=>({xFrac:r(),hOff:Math.floor(r()*6)-3,wOff:Math.floor(r()*4)-2}));});
 
   function getJungleColor(layer,t){
-    const base=layer.col;
-    if(t>0.22&&t<0.32){return lerpRGB(base,[base[0]+20,base[1]+8,base[2]-4],(t-0.22)/0.10);}
-    if(t>0.70&&t<0.80){return lerpRGB(base,[base[0]+16,base[1]+6,base[2]-4],(t-0.70)/0.10);}
-    return base;
+    const b=layer.col;
+    if(t>0.22&&t<0.32)return lerpRGB(b,[b[0]+18,b[1]+7,b[2]-3],(t-0.22)/0.10);
+    if(t>0.70&&t<0.80)return lerpRGB(b,[b[0]+14,b[1]+5,b[2]-3],(t-0.70)/0.10);
+    return b;
   }
 
   function drawLayer(pc,layer,layerIdx,alt,t,PW,PH){
-    const r=seededRand(layer.seed);
     const offset=alt*layer.speed;
     const [cr,cg,cb]=getJungleColor(layer,t);
+    pc.fillStyle=`rgb(${cr},${cg},${cb})`;
     const baseY=Math.round(PH*layer.yBase);
+    // Terreno: 1 fillRect por coluna (alto e estreito) — sem pixel individual
     for(let x=0;x<PW;x++){
       const h1=Math.sin((x+offset)*layer.freq)*layer.amp;
-      const h2=Math.sin((x+offset*0.7+80)*layer.freq*1.8)*layer.amp*0.45;
-      const h3=Math.sin((x+offset*1.4+200)*layer.freq*0.55)*layer.amp*0.25;
-      const top=Math.round(baseY-h1-h2-h3);
-      if(top<PH){pc.fillStyle=`rgb(${cr},${cg},${cb})`;pc.fillRect(x,top,1,PH-top);}
+      const h2=Math.sin((x+offset*0.7+80)*layer.freq*1.8)*layer.amp*0.4;
+      const top=Math.round(baseY-h1-h2);
+      if(top<PH) pc.fillRect(x,top,1,PH-top);
     }
+    // Árvores: copa como discos, mas usando fillRect por linha horizontal (arcos)
     TREE_DATA[layerIdx].forEach(td=>{
       const rawX=td.xFrac*PW-(offset*layer.speed*0.5)%PW;
-      const tx=((rawX%PW)+PW)%PW;
-      const xi=Math.round(tx);
+      const xi=Math.round(((rawX%PW)+PW)%PW);
       const h1=Math.sin((xi+offset)*layer.freq)*layer.amp;
-      const h2=Math.sin((xi+offset*0.7+80)*layer.freq*1.8)*layer.amp*0.45;
-      const h3=Math.sin((xi+offset*1.4+200)*layer.freq*0.55)*layer.amp*0.25;
-      const terrainTop=Math.round(baseY-h1-h2-h3);
-      const th=layer.treeH+td.hOff;
-      const tw=Math.round((layer.treeW+td.wOff)/2);
-      const tbase=terrainTop;
-      const trunkX=xi-1;
-      const trunkY=tbase-th+Math.round(th*0.45);
-      if(trunkX>=0&&trunkX<PW){pc.fillStyle=`rgb(${cr},${cg},${cb})`;pc.fillRect(trunkX,trunkY,3,th-Math.round(th*0.45));}
-      [[0,-th+6,tw],[Math.round(-tw*0.5),-th+14,Math.round(tw*0.75)],[Math.round(tw*0.5),-th+12,Math.round(tw*0.7)]].forEach(([dx,dy,rad])=>{
+      const h2=Math.sin((xi+offset*0.7+80)*layer.freq*1.8)*layer.amp*0.4;
+      const tbase=Math.round(baseY-h1-h2);
+      const th=layer.treeH+td.hOff, tw=Math.round((layer.treeW+td.wOff)/2);
+      // Tronco — 1 fillRect
+      if(xi>=0&&xi<PW) pc.fillRect(Math.max(0,xi-1),tbase-th+Math.round(th*0.45),Math.min(3,PW-xi+1),Math.round(th*0.55));
+      // Copa: 3 blobs aproximados como elipses horizontais (fillRect por linha)
+      [[0,-th+5,tw],[Math.round(-tw*0.4),-th+12,Math.round(tw*0.7)],[Math.round(tw*0.4),-th+10,Math.round(tw*0.65)]].forEach(([dx,dy,rad])=>{
         const ccx=xi+dx,ccy=tbase+dy;
-        for(let ddy=-rad;ddy<=rad;ddy++) for(let ddx=-rad;ddx<=rad;ddx++){
-          if(ddx*ddx+ddy*ddy<=rad*rad){const nx=ccx+ddx,ny=ccy+ddy;if(nx>=0&&ny>=0&&nx<PW&&ny<PH){pc.fillStyle=`rgb(${cr},${cg},${cb})`;pc.fillRect(nx,ny,1,1);}}
+        for(let ddy=-rad;ddy<=rad;ddy++){
+          // Largura do disco nessa linha
+          const half=Math.round(Math.sqrt(Math.max(0,rad*rad-ddy*ddy)));
+          const nx=Math.max(0,ccx-half),ny=ccy+ddy;
+          if(ny>=0&&ny<PH&&nx<PW) pc.fillRect(nx,ny,Math.min(half*2,PW-nx),1);
         }
       });
     });
   }
 
-  function getMistColor(t){
-    if(t<0.20||t>0.80) return [20,40,20];
-    if(t<0.30) return lerpRGB([20,40,20],[200,180,140],(t-0.20)/0.10);
-    if(t<0.70) return [180,220,180];
-    return lerpRGB([180,220,180],[200,160,120],(t-0.70)/0.10);
-  }
-
+  // Névoa: 1 gradiente linear, não pixel a pixel
   function drawMist(pc,t,PW,PH){
-    const [mr,mg,mb]=getMistColor(t);
     const mistY=Math.round(PH*0.72);
-    const alpha=t<0.18||t>0.82?0.10:t<0.28||t>0.72?0.20:0.15;
-    for(let x=0;x<PW;x++){
-      for(let dy=0;dy<10;dy++){
-        const a=alpha*(1-dy/10);
-        const my=mistY+dy;
-        if(my>=0&&my<PH){pc.fillStyle=`rgba(${mr},${mg},${mb},${a})`;pc.fillRect(x,my,1,1);}
-      }
-    }
+    const alpha=t<0.18||t>0.82?0.08:t<0.28||t>0.72?0.16:0.12;
+    let mr,mg,mb;
+    if(t<0.20||t>0.80){mr=20;mg=40;mb=20;}
+    else if(t<0.30){const f=(t-0.20)/0.10;mr=Math.round(20+f*180);mg=Math.round(40+f*140);mb=Math.round(20+f*120);}
+    else if(t<0.70){mr=180;mg=220;mb=180;}
+    else{const f=(t-0.70)/0.10;mr=Math.round(180+f*20);mg=Math.round(220-f*60);mb=Math.round(180-f*60);}
+    const gr=pc.createLinearGradient(0,mistY,0,mistY+10);
+    gr.addColorStop(0,`rgba(${mr},${mg},${mb},${alpha})`);
+    gr.addColorStop(1,`rgba(${mr},${mg},${mb},0)`);
+    pc.fillStyle=gr;
+    pc.fillRect(0,mistY,PW,10);
   }
 
-  // ── Render principal (offscreen → display) ────────────────────────────
+  // ── Render principal ────────────────────────────────────────────────
   function render(pc,PW,PH,alt,t){
-    pc.clearRect(0,0,PW,PH);
-    // 1. Céu em faixas
-    const bands=getSkyBands(t);
-    const bandH=Math.ceil(PH*0.70/bands.length);
-    bands.forEach(([r,g,b],i)=>{pc.fillStyle=`rgb(${r},${g},${b})`;pc.fillRect(0,i*bandH,PW,bandH+1);});
-    pc.fillStyle=`rgb(${J.d1[0]},${J.d1[1]},${J.d1[2]})`;pc.fillRect(0,Math.round(PH*0.70),PW,PH);
-    // 2. Estrelas
+    // 1. Céu: createLinearGradient — 1 único fillRect cobre tudo
+    const skyH=Math.round(PH*0.70);
+    const stops=getSkyStops(t);
+    const gr=pc.createLinearGradient(0,0,0,skyH);
+    stops.forEach(([pos,col])=>gr.addColorStop(pos,col));
+    pc.fillStyle=gr; pc.fillRect(0,0,PW,skyH);
+    // Solo
+    pc.fillStyle=`rgb(${J.d1[0]},${J.d1[1]},${J.d1[2]})`; pc.fillRect(0,skyH,PW,PH-skyH);
+
+    // 2. Estrelas + Sol/Lua via ImageData (acesso direto ao buffer)
+    const id=pc.getImageData(0,0,PW,PH);
     const starA=getStarAlpha(t);
     if(starA>0.01){
       STARS.forEach(s=>{
-        const sa=s.b*starA;
-        pc.fillStyle=`rgb(${Math.round(200*sa+55)},${Math.round(220*sa+55)},${Math.round(255*sa)})`;
-        pc.fillRect(s.x,s.y,1,1);
-        if(s.b>0.8&&sa>0.5){pc.fillStyle=`rgb(${Math.round(200*sa)},${Math.round(210*sa)},${Math.round(250*sa)})`;pc.fillRect(s.x+1,s.y,1,1);}
+        const a=Math.round(s.b*starA*255);
+        const idx=(s.y*PW+s.x)*4;
+        if(idx>=0&&idx<id.data.length-3){id.data[idx]=Math.min(255,180+a/5);id.data[idx+1]=Math.min(255,200+a/5);id.data[idx+2]=255;id.data[idx+3]=a;}
       });
     }
-    // 3. Lua / Sol
     const celestial=getCelestial(t,PW,PH);
-    celestial.filter(o=>o.type==='moon').forEach(o=>drawMoon(pc,o.x,o.y,t,PW,PH));
-    // 4. Sol
-    celestial.filter(o=>o.type==='sun').forEach(o=>drawSun(pc,o.x,o.y,o.bri,PW,PH));
-    // 5. Horizonte overlay (ajuda sol a fundir no horizonte)
-    const horizBands=getSkyBands(t).slice(-3);
-    const hStart=Math.round(PH*0.55);
-    horizBands.forEach(([r,g,b],i)=>{
-      const y=hStart+i*Math.ceil(PH*0.12);
-      for(let dy=0;dy<Math.ceil(PH*0.12);dy++){
-        const ay=y+dy;if(ay<PH){pc.fillStyle=`rgba(${r},${g},${b},${0.5+dy*0.04})`;pc.fillRect(0,ay,PW,1);}
-      }
-    });
-    // 6. Camadas de selva
+    celestial.filter(o=>o.type==='moon').forEach(o=>drawMoon(id,o.x,o.y,t,PW,PH));
+    celestial.filter(o=>o.type==='sun').forEach(o=>drawSun(id,o.x,o.y,o.bri,PW,PH));
+    pc.putImageData(id,0,0);
+
+    // 3. Selva (fillRect por coluna/linha — sem pixel individual)
     LAYERS.forEach((layer,i)=>drawLayer(pc,layer,i,alt,t,PW,PH));
-    // 7. Névoa
+
+    // 4. Névoa (1 gradiente)
     drawMist(pc,t,PW,PH);
   }
 
-  // ── Fábrica pública ───────────────────────────────────────────────────
-  // Cria uma instância animada em um <canvas> HTML existente.
-  // cycleMs: duração do ciclo completo em ms (padrão = 120 000 = 2 min)
-  // startT : fase inicial (0-1)
-  function createForCanvas(displayCanvas, { cycleMs=120000, startT=0, scale=2 } = {}) {
-    const DW = displayCanvas.width;
-    const DH = displayCanvas.height;
-    const PW = Math.ceil(DW / scale);
-    const PH = Math.ceil(DH / scale);
-
-    displayCanvas.style.imageRendering = 'pixelated';
-    const dc = displayCanvas.getContext('2d');
-    dc.imageSmoothingEnabled = false;
-
-    const offCv = document.createElement('canvas');
-    offCv.width = PW; offCv.height = PH;
-    const pc = offCv.getContext('2d');
-    pc.imageSmoothingEnabled = false;
-
-    let timeVal = startT;
-    let altitude = 0;
-    let running  = true;
-    let lastTS   = null;
-    let rafId    = null;
-
-    function frame(ts) {
-      if (!running) return;
-      rafId = requestAnimationFrame(frame);
-      if (lastTS === null) { lastTS = ts; }
-      const dt = Math.min((ts - lastTS) / 1000, 0.1);
-      lastTS = ts;
-      timeVal = (timeVal + dt / (cycleMs / 1000)) % 1;
-      render(pc, PW, PH, altitude, timeVal);
-      dc.clearRect(0, 0, DW, DH);
-      dc.drawImage(offCv, 0, 0, PW, PH, 0, 0, DW, DH);
+  // ── API pública ─────────────────────────────────────────────────────
+  function createForCanvas(displayCanvas,{cycleMs=120000,startT=0,scale=2}={}){
+    const DW=displayCanvas.width,DH=displayCanvas.height;
+    const PW=Math.ceil(DW/scale),PH=Math.ceil(DH/scale);
+    displayCanvas.style.imageRendering='pixelated';
+    const dc=displayCanvas.getContext('2d'); dc.imageSmoothingEnabled=false;
+    const offCv=document.createElement('canvas'); offCv.width=PW; offCv.height=PH;
+    const pc=offCv.getContext('2d'); pc.imageSmoothingEnabled=false;
+    let timeVal=startT,altitude=0,running=true,lastTS=null,rafId=null;
+    function frame(ts){
+      if(!running)return; rafId=requestAnimationFrame(frame);
+      if(lastTS===null)lastTS=ts;
+      const dt=Math.min((ts-lastTS)/1000,0.1); lastTS=ts;
+      timeVal=(timeVal+dt/(cycleMs/1000))%1;
+      render(pc,PW,PH,altitude,timeVal);
+      dc.clearRect(0,0,DW,DH); dc.drawImage(offCv,0,0,PW,PH,0,0,DW,DH);
     }
     requestAnimationFrame(frame);
-
-    return {
-      setAltitude(m) { altitude = m; },
-      setTime(t) { timeVal = t; },
-      stop() { running = false; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } },
-      start() { if (!running) { running = true; lastTS = null; requestAnimationFrame(frame); } },
-    };
+    return{setAltitude(m){altitude=m;},setTime(t){timeVal=t;},stop(){running=false;if(rafId){cancelAnimationFrame(rafId);rafId=null;}},start(){if(!running){running=true;lastTS=null;requestAnimationFrame(frame);}}};
   }
 
-  // Renderiza um único frame estático em um canvas (para casos sem animação).
-  function renderStatic(canvas, t=0, alt=0, scale=2) {
-    const DW=canvas.width, DH=canvas.height;
-    const PW=Math.ceil(DW/scale), PH=Math.ceil(DH/scale);
+  function renderStatic(canvas,t=0,alt=0,scale=2){
+    const DW=canvas.width,DH=canvas.height,PW=Math.ceil(DW/scale),PH=Math.ceil(DH/scale);
     const offCv=document.createElement('canvas'); offCv.width=PW; offCv.height=PH;
     const pc=offCv.getContext('2d'); pc.imageSmoothingEnabled=false;
     render(pc,PW,PH,alt,t);
@@ -1308,9 +1329,7 @@ const JungleBgEngine = (() => {
     dc.drawImage(offCv,0,0,PW,PH,0,0,DW,DH);
   }
 
-  // Retorna os dados de render para uso externo (Phaser RenderTexture)
-  // Retorna a função render e os helpers internos.
-  return { createForCanvas, renderStatic, render, getSkyBands };
+  return{createForCanvas,renderStatic,render,getSkyStops};
 })();
 
 // Registro global de instâncias de engine para os overlays
@@ -2344,9 +2363,7 @@ class GameScene extends Phaser.Scene {
     // Lê parâmetros de dificuldade do GameState
     const dp = GameState.diffParams();
 
-    // ── Fundo: céu noturno infinito com parallax ─────────────────────
-    this.add.rectangle(GAME_W/2, WORLD_H/2, GAME_W, WORLD_H, 0x050810).setDepth(-10);
-    this._buildBackground();
+    // ── Fundo: gerenciado por bgCanvasGame (canvas HTML independente) ───
 
     const ground = this.add.rectangle(GAME_W/2, WORLD_H - 6, GAME_W, 12, 0x3d6b30, 0);
     this.physics.add.existing(ground, true);
@@ -2528,10 +2545,6 @@ class GameScene extends Phaser.Scene {
     this.platforms.children.each(p => { if (p.body) p.body.checkCollision.up = !subindo; });
 
     const delta     = this.game.loop.delta / 1000;
-
-    // ── Fundo dinâmico: atualiza engine com delta e altitude ──────────
-    const altForBg = Math.max(0, Math.floor((this.startY - this.player.y) / 40));
-    this._updateBackground(delta, altForBg);
     const isSlow = this.activePowerup?.type === 'slow';
     if (isSlow) {
       this.scrollSpeed = this.scrollSpeedBase;
@@ -2546,6 +2559,8 @@ class GameScene extends Phaser.Scene {
 
     const altM = Math.max(0, Math.floor((this.startY - this.player.y) / 40));
     if (altM > this.maxHeight) this.maxHeight = altM;
+    // Passa altitude para o motor de fundo (loop independente)
+    if (window._gameBgState) window._gameBgState.altitude = altM;
 
     if (this.graceFrames > 0) { this.graceFrames--; }
     else if (this.player.y > this.highestCamY + GAME_H + 40) {
@@ -3208,65 +3223,6 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  // ─── Fundo artístico dinâmico — JungleBgEngine via Image+Canvas texture ─
-  _buildBackground() {
-    const SCALE = 2;
-    const PW = Math.ceil(GAME_W / SCALE);
-    const PH = Math.ceil(GAME_H / SCALE);
-
-    // Canvas offscreen pixel-art
-    const offCv = document.createElement('canvas');
-    offCv.width = PW; offCv.height = PH;
-    const pc = offCv.getContext('2d');
-    pc.imageSmoothingEnabled = false;
-
-    // Ciclo de dia
-    this._bgTime   = 0;
-    this._bgAlt    = 0;
-    this._bgCycleS = 600; // 10 min = ciclo completo
-
-    // Renderiza o primeiro frame para ter algo antes do update
-    JungleBgEngine.render(pc, PW, PH, 0, 0);
-
-    // Registra o canvas como textura Phaser e cria um Image fixo no fundo
-    const TEX_KEY = '__jungle_bg__';
-    if (this.textures.exists(TEX_KEY)) this.textures.remove(TEX_KEY);
-    this.textures.addCanvas(TEX_KEY, offCv);
-
-    this._bgImage = this.add.image(0, 0, TEX_KEY)
-      .setOrigin(0, 0)
-      .setDepth(-9)
-      .setScrollFactor(0)
-      .setDisplaySize(GAME_W, GAME_H);
-
-    // Garante renderização pixel-art (sem interpolação)
-    this.textures.get(TEX_KEY).setFilter(Phaser.Textures.FilterMode.NEAREST);
-
-    // Guarda referências
-    this._bgOffCv = offCv;
-    this._bgPW    = PW;
-    this._bgPH    = PH;
-    this._bgPC    = pc;
-    this._bgScale = SCALE;
-    this._bgTexKey = TEX_KEY;
-  }
-
-  // Chamado no update() — rederiza novo frame e atualiza a textura Phaser
-  _updateBackground(deltaS, altMeters) {
-    if (!this._bgImage) return;
-    this._bgTime = (this._bgTime + deltaS / this._bgCycleS) % 1;
-    this._bgAlt  = altMeters;
-
-    // Renderiza no canvas offscreen (modifica pixels in-place)
-    JungleBgEngine.render(this._bgPC, this._bgPW, this._bgPH, this._bgAlt, this._bgTime);
-
-    // Força o Phaser a reler o canvas — basta marcar a source como dirty
-    const tex = this.textures.get(this._bgTexKey);
-    if (tex && tex.source && tex.source[0]) {
-      tex.source[0].update();
-    }
-  }
-
   // ─── Gesture input ────────────────────────────────────────────────────
   buildGestureInput() {
     const g=this.gesture;
@@ -3619,7 +3575,7 @@ const phaserGame = new Phaser.Game({
   type:            Phaser.AUTO,
   width:           GAME_W,
   height:          GAME_H,
-  backgroundColor: '#050810',
+  backgroundColor: 'rgba(0,0,0,0)',
   parent:          'game-container',
   physics: {
     default: 'arcade',
@@ -3659,6 +3615,53 @@ phaserGame.events.on('ready', () => {
   });
 
   UI.init();
+
+  // ── Fundo do jogo: canvas HTML independente atrás do Phaser ───────────
+  // Roda no seu próprio requestAnimationFrame — completamente desacoplado
+  // da física e do loop do Phaser, sem impacto na velocidade do jogo.
+  const bgGameCanvas = document.getElementById('bgCanvasGame');
+  if (bgGameCanvas) {
+    // Objeto compartilhado — a GameScene escreve altitude aqui a cada update
+    window._gameBgState = { altitude: 0 };
+
+    const bgEng = JungleBgEngine.createForCanvas(bgGameCanvas, {
+      cycleMs: 600000,  // 10 minutos de jogo = ciclo completo
+      startT:  0,
+      scale:   2,
+    });
+
+    // Sobrescreve o getter de altitude da engine para ler o estado do jogo
+    // A engine já tem seu próprio RAF; apenas injetamos a altitude no frame certo.
+    // Fazemos isso interceptando o loop com um wrapper fino.
+    bgEng.stop();
+
+    const SCALE = 2;
+    const PW = Math.ceil(GAME_W / SCALE);
+    const PH = Math.ceil(GAME_H / SCALE);
+    const offCv = document.createElement('canvas');
+    offCv.width = PW; offCv.height = PH;
+    const pc = offCv.getContext('2d');
+    pc.imageSmoothingEnabled = false;
+    const dc = bgGameCanvas.getContext('2d');
+    dc.imageSmoothingEnabled = false;
+
+    let bgTime = 0;
+    const BG_CYCLE_S = 600;
+    let lastBgTS = null;
+
+    function bgGameLoop(ts) {
+      requestAnimationFrame(bgGameLoop);
+      if (lastBgTS === null) { lastBgTS = ts; }
+      const dt = Math.min((ts - lastBgTS) / 1000, 0.05);
+      lastBgTS = ts;
+      bgTime = (bgTime + dt / BG_CYCLE_S) % 1;
+      const alt = (window._gameBgState && window._gameBgState.altitude) || 0;
+      JungleBgEngine.render(pc, PW, PH, alt, bgTime);
+      dc.clearRect(0, 0, GAME_W, GAME_H);
+      dc.drawImage(offCv, 0, 0, PW, PH, 0, 0, GAME_W, GAME_H);
+    }
+    requestAnimationFrame(bgGameLoop);
+  }
 });
 </script>
 </body>
