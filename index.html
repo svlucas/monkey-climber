@@ -1,20 +1,4 @@
 <!DOCTYPE html>
-<!--
-    Monkey Climber
-    Copyright (C) 2024  svlucas
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program. If not, see <https://www.gnu.org/licenses/>.
--->
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
@@ -167,6 +151,7 @@
       font-family: 'Press Start 2P', monospace; font-size: 5px; color: #6090c0;
       text-align: center; line-height: 1.8; margin-bottom: 8px;
     }
+    .share-plat { font-size: 7px; padding: 8px 0; letter-spacing: .03em; }
 
     /* ── Conquistas ── */
     .ach-item { background: rgba(62,42,26,0.6); border: 1px solid #3e2a1a; padding: 8px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
@@ -295,6 +280,33 @@
           <button class="btn-wood green" style="font-size:7px;" id="goBtnPlay">&#8635; JOGAR</button>
           <button class="btn-wood small" style="font-size:7px;" id="goBtnMenu">&#8592; MENU</button>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ OVERLAY: SHARE ══ -->
+<div class="phaser-overlay" id="overlay-share">
+  <div class="jungle-bg" style="display:flex;align-items:center;justify-content:center;">
+    <div style="position:absolute;inset:0;background:rgba(0,0,0,0.72);"></div>
+    <div style="position:relative;z-index:2;width:260px;">
+      <div class="wood-panel" style="padding:16px 14px;">
+        <canvas class="leaf-tl" width="20" height="20" style="position:absolute;top:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+        <canvas class="leaf-tr" width="20" height="20" style="position:absolute;top:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+        <canvas class="leaf-bl" width="20" height="20" style="position:absolute;bottom:-2px;left:-2px;image-rendering:pixelated;"></canvas>
+        <canvas class="leaf-br" width="20" height="20" style="position:absolute;bottom:-2px;right:-2px;image-rendering:pixelated;"></canvas>
+        <div class="panel-title" style="font-size:8px;color:var(--yellow);margin-bottom:12px;" id="sharePanelTitle">🔗 COMPARTILHAR</div>
+        <!-- Prévia do texto -->
+        <div class="share-preview" id="sharePreviewText" style="margin-bottom:12px;"></div>
+        <!-- Botões de plataforma -->
+        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+          <button class="btn-wood share-plat" id="shareBtnWhatsApp"  style="background:#1a4a22;border-top-color:#3a9a40;border-left-color:#3a9a40;border-right-color:#0a2010;border-bottom-color:#0a2010;color:#90ff90;">&#128241; WhatsApp</button>
+          <button class="btn-wood share-plat" id="shareBtnX"         style="background:#1a1a1a;border-top-color:#505050;border-left-color:#505050;border-right-color:#080808;border-bottom-color:#080808;color:#e0e0e0;">✕ X / Twitter</button>
+          <button class="btn-wood share-plat" id="shareBtnFacebook"  style="background:#1a2a5a;border-top-color:#3050a8;border-left-color:#3050a8;border-right-color:#0a1030;border-bottom-color:#0a1030;color:#90b0ff;">&#128100; Facebook</button>
+          <button class="btn-wood share-plat" id="shareBtnTelegram"  style="background:#0e2f4a;border-top-color:#2080b0;border-left-color:#2080b0;border-right-color:#071820;border-bottom-color:#071820;color:#80d0ff;">&#9992; Telegram</button>
+          <button class="btn-wood share-plat" id="shareBtnCopy"      style="background:#3a2a10;border-top-color:#8a6a30;border-left-color:#8a6a30;border-right-color:#1a1008;border-bottom-color:#1a1008;color:#ffd080;">&#128203; <span id="shareBtnCopyLabel">COPIAR TEXTO</span></button>
+        </div>
+        <button class="btn-wood small ghost" id="shareBtnClose">&#8592; <span id="shareBackLabel">VOLTAR</span></button>
       </div>
     </div>
   </div>
@@ -720,6 +732,10 @@ const GameState = {
       'bonus.exit':        '⬆ SAÍDA',
       'bonus.choose':      'Escolha um Power-Up!',
       'share.copied':      '✓ Copiado!',
+      'share.panel.title': '🔗 COMPARTILHAR',
+      'share.back':        'VOLTAR',
+      'share.copy':        'COPIAR TEXTO',
+      'share.copy.done':   '✓ COPIADO!',
     },
     'EN': {
       'menu.play':         '▶ PLAY',
@@ -792,6 +808,10 @@ const GameState = {
       'bonus.exit':        '⬆ EXIT',
       'bonus.choose':      'Choose a Power-Up!',
       'share.copied':      '✓ Copied!',
+      'share.panel.title': '🔗 SHARE',
+      'share.back':        'BACK',
+      'share.copy':        'COPY TEXT',
+      'share.copy.done':   '✓ COPIED!',
     },
     'ES': {
       'menu.play':         '▶ JUGAR',
@@ -864,6 +884,10 @@ const GameState = {
       'bonus.exit':        '⬆ SALIDA',
       'bonus.choose':      '¡Elige un Power-Up!',
       'share.copied':      '✓ ¡Copiado!',
+      'share.panel.title': '🔗 COMPARTIR',
+      'share.back':        'VOLVER',
+      'share.copy':        'COPIAR TEXTO',
+      'share.copy.done':   '✓ ¡COPIADO!',
     },
   },
 
@@ -1185,6 +1209,70 @@ const UI = {
     if (statsTitle) statsTitle.textContent = t('stats.title');
     const statsBack = document.getElementById('statsBtnBack');
     if (statsBack) statsBack.textContent = t('stats.back');
+  },
+
+  // ── Share overlay ─────────────────────────────────────────────────
+  openShare(shareText) {
+    const t = k => GameState.t(k);
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    // Mobile com API nativa — usa o seletor do SO diretamente
+    if (navigator.share && isMobile) {
+      navigator.share({ title: 'Monkey Climber', text: shareText }).catch(() => {});
+      return;
+    }
+
+    // Desktop / fallback — abre o overlay de seleção de plataforma
+    const encoded = encodeURIComponent(shareText);
+
+    // Atualiza textos conforme idioma atual
+    const panelTitle = document.getElementById('sharePanelTitle');
+    if (panelTitle) panelTitle.textContent = t('share.panel.title');
+    const copyLabel = document.getElementById('shareBtnCopyLabel');
+    if (copyLabel) copyLabel.textContent = t('share.copy');
+    const backLabel = document.getElementById('shareBackLabel');
+    if (backLabel) backLabel.textContent = t('share.back');
+
+    // Prévia do texto
+    const preview = document.getElementById('sharePreviewText');
+    if (preview) preview.innerHTML = shareText.replace(/\n/g, '<br>');
+
+    // Links de plataforma
+    const platforms = {
+      WhatsApp: `https://api.whatsapp.com/send?text=${encoded}`,
+      X:        `https://twitter.com/intent/tweet?text=${encoded}`,
+      Facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent('https://svlucas.itch.io/monkey-climber')}&quote=${encoded}`,
+      Telegram: `https://t.me/share/url?url=${encodeURIComponent('https://svlucas.itch.io/monkey-climber')}&text=${encoded}`,
+    };
+    ['WhatsApp','X','Facebook','Telegram'].forEach(name => {
+      const btn = document.getElementById('shareBtnWrap' + name) || document.getElementById('shareBtn' + name);
+      if (btn) btn.onclick = () => { window.open(platforms[name], '_blank'); };
+    });
+
+    // Botão copiar
+    const copyBtn = document.getElementById('shareBtnCopy');
+    if (copyBtn) {
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(shareText).then(() => {
+          if (copyLabel) { copyLabel.textContent = t('share.copy.done'); }
+          setTimeout(() => { if (copyLabel) copyLabel.textContent = t('share.copy'); }, 2000);
+        }).catch(() => {
+          // Fallback para browsers sem clipboard API
+          const ta = document.createElement('textarea');
+          ta.value = shareText; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (copyLabel) { copyLabel.textContent = t('share.copy.done'); }
+          setTimeout(() => { if (copyLabel) copyLabel.textContent = t('share.copy'); }, 2000);
+        });
+      };
+    }
+
+    // Botão voltar
+    const closeBtn = document.getElementById('shareBtnClose');
+    if (closeBtn) closeBtn.onclick = () => UI.show('gameover');
+
+    this.show('share');
   },
 
   // ── Game Over: preenche dados reais ───────────────────────────────
@@ -1651,15 +1739,7 @@ class MenuScene extends Phaser.Scene {
     document.getElementById('goBtnShare').onclick = () => {
       const el = document.getElementById('goShareText');
       const text = el.dataset.plain || el.innerText;
-      if (navigator.share) {
-        navigator.share({ title: 'Monkey Climber', text }).catch(() => {});
-      } else {
-        navigator.clipboard?.writeText(text).then(() => {
-          UI.showSimpleToast(GameState.t('share.copied') || '✓ Copiado!');
-        }).catch(() => {
-          UI.showSimpleToast('✗ Erro ao copiar');
-        });
-      }
+      UI.openShare(text);
     };
   }
 }
@@ -2449,15 +2529,7 @@ class GameScene extends Phaser.Scene {
     document.getElementById('goBtnShare').onclick = () => {
       const el = document.getElementById('goShareText');
       const text = el.dataset.plain || el.innerText;
-      if (navigator.share) {
-        navigator.share({ title: 'Monkey Climber', text }).catch(() => {});
-      } else {
-        navigator.clipboard?.writeText(text).then(() => {
-          UI.showSimpleToast(GameState.t('share.copied') || '✓ Copiado!');
-        }).catch(() => {
-          UI.showSimpleToast('✗ Erro ao copiar');
-        });
-      }
+      UI.openShare(text);
     };
 
     this.scene.pause();
